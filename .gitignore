@@ -1,0 +1,11 @@
+.DS_Store
+*.log
+.env
+.env.*
+!.env.example
+build/
+.dart_tool/
+.flutter-plugins*
+.pub-cache/
+vendor/
+node_modules/
