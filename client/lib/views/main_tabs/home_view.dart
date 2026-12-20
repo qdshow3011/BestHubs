@@ -135,8 +135,8 @@ class _HomeViewState extends ConsumerState<HomeView> {
       // 方案八第4项： starting reads the focused node.
       ref.read(scenePickProvider.notifier).syncFocusSelection();
     }
-    final action = homeConnectAction(isAndroid: system.isAndroid, value: value);
-    if (action.enableVpnSetting) {
+    final act = homeConnectAction(isAndroid: system.isAndroid, value: value);
+    if (act.enableVpnSetting) {
       ref
           .read(vpnSettingProvider.notifier)
           .update((state) => state.copyWith(enable: true));
