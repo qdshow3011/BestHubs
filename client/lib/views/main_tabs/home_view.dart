@@ -135,10 +135,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
       // 方案八第4项： starting reads the focused node.
       ref.read(scenePickProvider.notifier).syncFocusSelection();
     }
-    final action = homeConnectAction(
-      isAndroid: system.isAndroid,
-      value: value,
-    );
+    final action = homeConnectAction(isAndroid: system.isAndroid, value: value);
     if (action.enableVpnSetting) {
       ref
           .read(vpnSettingProvider.notifier)
@@ -493,9 +490,8 @@ class _HomeViewState extends ConsumerState<HomeView> {
                               ? homeConnectivityParagraph(
                                   ['${l10n.homeConnectivityTesting}：$_testStep'],
                                   chinese:
-                                      Localizations.localeOf(
-                                        context,
-                                      ).languageCode ==
+                                      Localizations.localeOf(context)
+                                          .languageCode ==
                                       'zh',
                                 )
                               : l10n.actionDelayTest,
@@ -533,9 +529,8 @@ class _HomeViewState extends ConsumerState<HomeView> {
                             homeConnectivityParagraph(
                               [for (final result in _testResults) result.text],
                               chinese:
-                                  Localizations.localeOf(
-                                    context,
-                                  ).languageCode ==
+                                  Localizations.localeOf(context)
+                                      .languageCode ==
                                   'zh',
                             ),
                             style: AppTextStyle.caption1

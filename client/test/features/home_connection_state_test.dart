@@ -55,14 +55,14 @@ void main() {
     });
 
     test('other platforms only start or stop the run', () {
-      expect(
-        homeConnectAction(isAndroid: false, value: true),
-        (enableVpnSetting: false, running: true),
-      );
-      expect(
-        homeConnectAction(isAndroid: false, value: false),
-        (enableVpnSetting: false, running: false),
-      );
+      expect(homeConnectAction(isAndroid: false, value: true), (
+        enableVpnSetting: false,
+        running: true,
+      ));
+      expect(homeConnectAction(isAndroid: false, value: false), (
+        enableVpnSetting: false,
+        running: false,
+      ));
     });
   });
 
