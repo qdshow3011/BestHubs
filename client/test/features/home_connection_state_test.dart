@@ -41,6 +41,31 @@ void main() {
     });
   });
 
+  group('homeConnectAction', () {
+    test('Android connect enables VPN and starts the run', () {
+      final action = homeConnectAction(isAndroid: true, value: true);
+      expect(action.enableVpnSetting, isTrue);
+      expect(action.running, isTrue);
+    });
+
+    test('Android disconnect stops the run, keeps the VPN setting', () {
+      final action = homeConnectAction(isAndroid: true, value: false);
+      expect(action.enableVpnSetting, isFalse);
+      expect(action.running, isFalse);
+    });
+
+    test('other platforms only start or stop the run', () {
+      expect(
+        homeConnectAction(isAndroid: false, value: true),
+        (enableVpnSetting: false, running: true),
+      );
+      expect(
+        homeConnectAction(isAndroid: false, value: false),
+        (enableVpnSetting: false, running: false),
+      );
+    });
+  });
+
   group('waitCoreSettled', () {
     test('returns at once when not connecting', () async {
       expect(

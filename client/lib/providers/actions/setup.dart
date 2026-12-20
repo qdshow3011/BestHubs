@@ -373,6 +373,18 @@ class SetupAction extends _$SetupAction {
 
   Future<void> _setListening(bool running) async {
     final vpnOptions = await ref.read(vpnOptionsProvider.future);
+    if (running && system.isAndroid) {
+      // The native service reads the synced shared state, not this
+      // provider: hand it the options this start is about to use, so a
+      // VPN setting flipped in the same tap cannot race the start and
+      // leave the service starting as a plain proxy (or not at all).
+      await service?.syncState(
+        ref
+            .read(sharedStateProvider)
+            .copyWith(vpnOptions: vpnOptions)
+            .needSyncSharedState,
+      );
+    }
     try {
       await setCoreRunning(running);
     } catch (error) {

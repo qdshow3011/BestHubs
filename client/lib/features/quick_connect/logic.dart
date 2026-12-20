@@ -18,6 +18,17 @@ HomeConnectionState homeConnectionStateOf({
   };
 }
 
+/// The home connect switch always starts or stops the run. On Android
+/// connecting also forces the VPN setting on first: flipping that
+/// setting alone starts nothing (the core is not running yet on a
+/// fresh install), which left the switch dead while iOS connected.
+({bool enableVpnSetting, bool running}) homeConnectAction({
+  required bool isAndroid,
+  required bool value,
+}) {
+  return (enableVpnSetting: isAndroid && value, running: value);
+}
+
 Future<CoreStatus> waitCoreSettled(
   CoreStatus Function() readStatus, {
   Duration timeout = const Duration(seconds: 90),

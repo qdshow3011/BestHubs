@@ -7,6 +7,20 @@ attached to GitHub Releases.
 发行版只通过官网分发。本文件在仓库内记录版本说明，
 GitHub Release 不挂安装包。
 
+## 0.2.16 (build 2026110467) — 2026-12-20
+
+- Fix: Android home connect switch now actually starts the VPN.
+  It only flipped the VPN setting (already on by default) and
+  returned, so on a fresh install nothing ever started; iOS took
+  the start path and connected. Connecting now forces the VPN
+  setting on and starts the run, and the start hands the native
+  service the current VPN options before starting it.
+- 修复：安卓首页连接开关现在真正启动 VPN。此前它只切换 VPN
+  设置（默认已开）就返回，全新安装时什么都不会启动；iOS 走
+  启动路径所以正常。连接时先强制打开 VPN 设置再启动运行，
+  启动前把当前 VPN 选项同步给原生服务。
+- Status: on-device verification pending. / 真机验证待确认。
+
 ## 0.2.15 (build 2026110466) — 2026-12-18
 
 - Fix: VPN no longer stalls other iOS apps — DNS respect-rules,
