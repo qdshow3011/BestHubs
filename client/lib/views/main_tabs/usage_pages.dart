@@ -262,7 +262,9 @@ class _VpnTrafficViewState extends ConsumerState<VpnTrafficView> {
               title: localizeZh('计费'),
               items: [
                 DecorationListItem(
-                  title: Text(localizeZh(xboardTrafficPriceLine(state.pricing))),
+                  title: Text(
+                    localizeZh(xboardTrafficPriceLine(state.pricing)),
+                  ),
                   subtitle: Text(localizeZh('价格只影响新扣费')),
                 ),
                 ListItem.open(

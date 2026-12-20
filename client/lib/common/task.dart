@@ -225,8 +225,12 @@ Map<String, dynamic> normalizeSnifferForTun(Object? raw) {
     'force-dns-mapping': true,
     'parse-pure-ip': true,
     'sniff': {
-      'TLS': {'ports': ['443', '8443']},
-      'QUIC': {'ports': ['443']},
+      'TLS': {
+        'ports': ['443', '8443'],
+      },
+      'QUIC': {
+        'ports': ['443'],
+      },
       'HTTP': {
         'ports': ['80', '8080-8880'],
         'override-destination': false,
