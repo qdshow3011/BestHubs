@@ -529,8 +529,9 @@ class _HomeViewState extends ConsumerState<HomeView> {
                               ? homeConnectivityParagraph(
                                   ['${l10n.homeConnectivityTesting}：$_testStep'],
                                   chinese:
-                                      Localizations.localeOf(context)
-                                          .languageCode ==
+                                      Localizations.localeOf(
+                                        context,
+                                      ).languageCode ==
                                       'zh',
                                 )
                               : l10n.actionDelayTest,
@@ -568,8 +569,9 @@ class _HomeViewState extends ConsumerState<HomeView> {
                             homeConnectivityParagraph(
                               [for (final result in _testResults) result.text],
                               chinese:
-                                  Localizations.localeOf(context)
-                                      .languageCode ==
+                                  Localizations.localeOf(
+                                    context,
+                                  ).languageCode ==
                                   'zh',
                             ),
                             style: AppTextStyle.caption1
