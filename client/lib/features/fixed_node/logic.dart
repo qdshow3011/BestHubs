@@ -11,6 +11,11 @@ const fixedNodeMaxBackups = 5;
 const fixedNodeTagline = '固定出口，账号登录更稳定';
 const fixedNodeSwitchWarning = '切换模式后出口 IP 将变化，账号类应用可能需要重新验证';
 const fixedNodeFailoverWarning = '固定节点已切换到备用节点，出口 IP 已变化';
+const fixedNodeHighDelayHint = '延迟偏高，仅提示不切换';
+const fixedNodeHighDelayMs = 800;
+
+bool fixedNodeDelayIsHigh(int? delayMs) =>
+    delayMs != null && delayMs > fixedNodeHighDelayMs;
 
 const presetAccountDomains = <String>[
   'x.com',

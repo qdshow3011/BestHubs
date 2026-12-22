@@ -368,8 +368,17 @@ class _HomeViewState extends ConsumerState<HomeView> {
       }
     });
     final fixedNode = ref.watch(fixedNodeProvider);
+    final fixedDelayMap = ref.watch(delayDataSourceProvider);
+    final fixedDelay = fixedNode.nodeName == null
+        ? null
+        : fixedDelayMap.values
+              .map((delays) => delays[fixedNode.nodeName])
+              .whereType<int>()
+              .firstOrNull;
     final fixedSubtitle = switch ((fixedNode.active, fixedNode.enabled)) {
-      (true, _) => '${fixedNode.nodeName} · 账号类应用走固定出口',
+      (true, _) =>
+        '${fixedNode.nodeName} · 账号类应用走固定出口'
+            '${fixedNodeDelayIsHigh(fixedDelay) ? ' · $fixedNodeHighDelayHint（$fixedDelay ms）' : ''}',
       (false, true) => '选好节点后自动锁定 · $fixedNodeTagline',
       (false, false) => '已关闭，全部流量自动选优',
     };
@@ -381,10 +390,17 @@ class _HomeViewState extends ConsumerState<HomeView> {
         lockedNode: setting.nodeName,
         currentExit: group?.realNow,
       )) {
+        final backup = group?.realNow ?? '';
         dialogs.showBanner(
-          localizeZh('$fixedNodeFailoverWarning：${group?.realNow ?? ''}'),
+          localizeZh('$fixedNodeFailoverWarning：$backup'),
           level: BannerLevel.error,
         );
+        if (backup.isNotEmpty) {
+          ref.read(fixedNodeProvider.notifier).lockNode(backup);
+          unawaited(
+            ref.read(setupActionProvider.notifier).applyProfile(force: true),
+          );
+        }
       }
     });
     final scenePick = ref.watch(scenePickProvider);

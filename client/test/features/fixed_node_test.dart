@@ -78,6 +78,13 @@ void main() {
       expect(update('JP-02'), isTrue);
     });
 
+    test('high delay only hints, never switches', () {
+      expect(fixedNodeDelayIsHigh(null), isFalse);
+      expect(fixedNodeDelayIsHigh(120), isFalse);
+      expect(fixedNodeDelayIsHigh(fixedNodeHighDelayMs), isFalse);
+      expect(fixedNodeDelayIsHigh(fixedNodeHighDelayMs + 1), isTrue);
+    });
+
     test('silent when disabled or unlocked', () {
       final tracker = FixedNodeFailoverTracker();
       expect(

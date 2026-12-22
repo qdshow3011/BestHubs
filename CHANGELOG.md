@@ -7,6 +7,17 @@ attached to GitHub Releases.
 发行版只通过官网分发。本文件在仓库内记录版本说明，
 GitHub Release 不挂安装包。
 
+## 0.2.18 (build 2026110469) — 2026-12-22
+
+- Fixed-node mode: after a failover the backup becomes the locked
+  node, so recovery of the old node never switches the exit back
+  on its own; re-lock by hand to return. High delay on the locked
+  node now shows a hint on the home row and never switches.
+  Real-device verification pending.
+- 固定节点模式：切备用后备用节点即成为锁定节点，原节点恢复不会
+  自行切回出口，需手动重新锁定；锁定节点延迟偏高时首页只提示
+  不切换。真机验证待确认。
+
 ## 0.2.17 (build 2026110468) — 2026-12-22
 
 - New: fixed-node mode. Account-class domains (X, ChatGPT, mail,
