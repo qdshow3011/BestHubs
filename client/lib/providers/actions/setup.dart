@@ -713,9 +713,7 @@ class SetupAction extends _$SetupAction {
       proxyGroups: proxyGroups,
       rules: rules,
     );
-    final fixedNode = await ref
-        .read(fixedNodeProvider.notifier)
-        .ensureLoaded();
+    final fixedNode = await ref.read(fixedNodeProvider.notifier).ensureLoaded();
     if (fixedNode.active) {
       final groups = ref.read(groupsProvider);
       rawConfig[fixedNodeOverlayKey] = fixedNodeOverlay(

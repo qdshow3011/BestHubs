@@ -77,7 +77,6 @@ class FixedNodeNotifier extends Notifier<FixedNodeSetting> {
   }
 }
 
-final fixedNodeProvider =
-    NotifierProvider<FixedNodeNotifier, FixedNodeSetting>(
-      FixedNodeNotifier.new,
-    );
+final fixedNodeProvider = NotifierProvider<FixedNodeNotifier, FixedNodeSetting>(
+  FixedNodeNotifier.new,
+);

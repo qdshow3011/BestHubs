@@ -98,8 +98,7 @@ class FixedNodeSetting {
       return FixedNodeSetting(
         enabled: map['enabled'] != false,
         nodeName:
-            map['nodeName'] is String &&
-                (map['nodeName'] as String).isNotEmpty
+            map['nodeName'] is String && (map['nodeName'] as String).isNotEmpty
             ? map['nodeName'] as String
             : null,
         customDomains: strings(map['customDomains']),

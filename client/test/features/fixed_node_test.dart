@@ -51,26 +51,25 @@ void main() {
     });
 
     test('backups come from the same group, capped', () {
-      final backups = fixedNodeBackups(
-        [
-          ['US-01', 'US-02'],
-          ['JP-01', 'JP-02', 'JP-03', 'JP-04', 'JP-05', 'JP-06', 'JP-07'],
-        ],
-        'JP-01',
-      );
+      final backups = fixedNodeBackups([
+        ['US-01', 'US-02'],
+        ['JP-01', 'JP-02', 'JP-03', 'JP-04', 'JP-05', 'JP-06', 'JP-07'],
+      ], 'JP-01');
       expect(backups, ['JP-02', 'JP-03', 'JP-04', 'JP-05', 'JP-06']);
-      expect(fixedNodeBackups([['US-01']], 'JP-01'), isEmpty);
+      expect(
+        fixedNodeBackups([
+          ['US-01'],
+        ], 'JP-01'),
+        isEmpty,
+      );
     });
   });
 
   group('failover tracker', () {
     test('warns once per failover and re-arms on return', () {
       final tracker = FixedNodeFailoverTracker();
-      bool update(String? exit) => tracker.update(
-        enabled: true,
-        lockedNode: 'JP-01',
-        currentExit: exit,
-      );
+      bool update(String? exit) =>
+          tracker.update(enabled: true, lockedNode: 'JP-01', currentExit: exit);
       expect(update('JP-01'), isFalse);
       expect(update('JP-02'), isTrue);
       expect(update('JP-02'), isFalse);
