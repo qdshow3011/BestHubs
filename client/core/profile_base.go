@@ -153,11 +153,15 @@ func mergeProfileBase(base *SetupBase) (*yaml.Node, error) {
 		}
 	}
 	applyNodeOverrides(root)
+	fixedNodeRequested, fixedNodeLive := applyFixedNode(root)
 	rules, err := appendRules(mappingValue(root, "rules"), mappingValue(profile, "rules"))
 	if err != nil {
 		return nil, err
 	}
 	if rules != nil {
+		if fixedNodeRequested && !fixedNodeLive {
+			rules = dropRulesTargeting(rules, fixedNodeGroupName)
+		}
 		setMappingValue(root, "rules", rules)
 	}
 	if runtime.GOOS == "ios" {
@@ -380,6 +384,11 @@ func disableAutoHealthCheck(root *yaml.Node) {
 		if group == nil || group.Kind != yaml.MappingNode {
 			continue
 		}
+		// The fixed-node group holds a handful of members, so its
+		// health check is no burst, and failover needs it running.
+		if name := mappingValue(group, "name"); name != nil && name.Value == fixedNodeGroupName {
+			continue
+		}
 		setMappingValue(group, "interval", &yaml.Node{
 			Kind: yaml.ScalarNode, Tag: "!!int", Value: "0",
 		})
@@ -447,4 +456,102 @@ func removeMappingValue(mapping *yaml.Node, key string) {
 			return
 		}
 	}
+}
+
+// Fixed-node mode （固定节点） rides the overlay under x-fixed-node for
+// the same reason node overrides do: the proxies stay in the profile
+// file. The locked node heads a fallback group with its same-group
+// backups, so account traffic keeps one exit IP and fails over to a
+// backup instead of cutting off when the node dies. The account
+// rules themselves arrive in the overlay rules; when a subscription
+// update removed the locked node the group is skipped and the caller
+// drops those rules, so the config never names a missing group.
+const fixedNodeGroupName = "固定节点"
+
+func applyFixedNode(root *yaml.Node) (requested, live bool) {
+	spec := resolveAlias(mappingValue(root, "x-fixed-node"))
+	removeMappingValue(root, "x-fixed-node")
+	if spec == nil || spec.Kind != yaml.MappingNode {
+		return false, false
+	}
+	node := mappingValue(spec, "node")
+	if node == nil || node.Value == "" {
+		return true, false
+	}
+	outbounds := map[string]bool{}
+	for _, section := range []string{"proxies", "proxy-groups"} {
+		items := resolveAlias(mappingValue(root, section))
+		if items == nil || items.Kind != yaml.SequenceNode {
+			continue
+		}
+		for _, item := range items.Content {
+			if entry := resolveAlias(item); entry != nil && entry.Kind == yaml.MappingNode {
+				if name := mappingValue(entry, "name"); name != nil {
+					outbounds[name.Value] = true
+				}
+			}
+		}
+	}
+	if !outbounds[node.Value] || outbounds[fixedNodeGroupName] {
+		return true, outbounds[fixedNodeGroupName]
+	}
+	members := []string{node.Value}
+	if backups := resolveAlias(mappingValue(spec, "backups")); backups != nil && backups.Kind == yaml.SequenceNode {
+		for _, backup := range backups.Content {
+			name := resolveAlias(backup).Value
+			if name != "" && name != node.Value && outbounds[name] {
+				members = append(members, name)
+			}
+		}
+	}
+	scalar := func(tag, value string) *yaml.Node {
+		return &yaml.Node{Kind: yaml.ScalarNode, Tag: tag, Value: value}
+	}
+	proxies := &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq"}
+	for _, member := range members {
+		proxies.Content = append(proxies.Content, scalar("!!str", member))
+	}
+	group := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map", Content: []*yaml.Node{
+		scalar("!!str", "name"), scalar("!!str", fixedNodeGroupName),
+		scalar("!!str", "type"), scalar("!!str", "fallback"),
+		scalar("!!str", "proxies"), proxies,
+		scalar("!!str", "url"), scalar("!!str", "http://www.gstatic.com/generate_204"),
+		scalar("!!str", "interval"), scalar("!!int", "60"),
+		scalar("!!str", "lazy"), scalar("!!bool", "false"),
+	}}
+	groups := resolveAlias(mappingValue(root, "proxy-groups"))
+	if groups == nil || groups.Kind != yaml.SequenceNode {
+		groups = &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq"}
+		setMappingValue(root, "proxy-groups", groups)
+	}
+	groups.Content = append(groups.Content, group)
+	return true, true
+}
+
+func dropRulesTargeting(rules *yaml.Node, target string) *yaml.Node {
+	if rules == nil || rules.Kind != yaml.SequenceNode {
+		return rules
+	}
+	kept := rules.Content[:0]
+	for _, rule := range rules.Content {
+		if ruleTargetOf(resolveAlias(rule).Value) != target {
+			kept = append(kept, rule)
+		}
+	}
+	rules.Content = kept
+	return rules
+}
+
+// The target is the last field, or the one before a trailing
+// no-resolve; logic rules carry it after the closing parenthesis.
+func ruleTargetOf(rule string) string {
+	parts := strings.Split(rule, ",")
+	if len(parts) < 2 {
+		return ""
+	}
+	target := strings.TrimSpace(parts[len(parts)-1])
+	if strings.EqualFold(target, "no-resolve") && len(parts) >= 3 {
+		target = strings.TrimSpace(parts[len(parts)-2])
+	}
+	return target
 }

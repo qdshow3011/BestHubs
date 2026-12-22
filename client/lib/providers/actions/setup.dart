@@ -713,6 +713,20 @@ class SetupAction extends _$SetupAction {
       proxyGroups: proxyGroups,
       rules: rules,
     );
+    final fixedNode = await ref
+        .read(fixedNodeProvider.notifier)
+        .ensureLoaded();
+    if (fixedNode.active) {
+      final groups = ref.read(groupsProvider);
+      rawConfig[fixedNodeOverlayKey] = fixedNodeOverlay(
+        fixedNode.nodeName!,
+        fixedNodeBackups(
+          groups.map((group) => group.all.map((proxy) => proxy.name)),
+          fixedNode.nodeName!,
+        ),
+        fixedNode.domains,
+      );
+    }
     final panelBaseUrl = await Preferences().getXboardBaseUrl();
     final res = await makeRealProfileTask(
       MakeRealProfileState(

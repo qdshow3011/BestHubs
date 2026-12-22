@@ -7,6 +7,21 @@ attached to GitHub Releases.
 发行版只通过官网分发。本文件在仓库内记录版本说明，
 GitHub Release 不挂安装包。
 
+## 0.2.17 (build 2026110468) — 2026-12-22
+
+- New: fixed-node mode. Account-class domains (X, ChatGPT, mail,
+  payment, exchanges and more, editable) always exit through one
+  locked node for a stable exit IP; everything else keeps automatic
+  selection. The locked node heads a fallback group with same-group
+  backups: if it dies, account traffic fails over to a backup and
+  the app warns that the exit IP changed. New users default to
+  fixed mode; the first node pick locks itself.
+- 新增：固定节点模式。账号类域名（X、ChatGPT、邮箱、支付、交易所
+  等，可增删）始终走一个锁定节点，出口 IP 稳定；其他流量保持
+  自动选优。锁定节点带同组备用：节点挂了自动切备用并提示出口
+  IP 已变化。新用户默认固定模式，首次选节点自动锁定。
+- Status: on-device verification pending. / 真机验证待确认。
+
 ## 0.2.16 (build 2026110467) — 2026-12-20
 
 - Fix: Android home connect switch now actually starts the VPN.

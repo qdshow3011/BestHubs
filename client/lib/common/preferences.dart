@@ -258,6 +258,18 @@ class Preferences {
     await preferences?.setString('nodeOverrides', encoded);
   }
 
+  /// Fixed-node mode setting as one JSON string; absent means the
+  /// default (enabled, nothing locked yet).
+  Future<String?> getFixedNodeSetting() async {
+    final preferences = await _store.value;
+    return preferences?.getString('fixedNodeSetting');
+  }
+
+  Future<void> saveFixedNodeSetting(String encoded) async {
+    final preferences = await _store.value;
+    await preferences?.setString('fixedNodeSetting', encoded);
+  }
+
   /// Cached AI overview JSON (model board + prices) so the trial list
   /// paints before the startup sync lands and survives a failed sync.
   Future<String?> getAiOverviewCache() async {

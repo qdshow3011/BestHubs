@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:shtong/common/common.dart';
 import 'package:shtong/enum/enum.dart';
+import 'package:shtong/features/fixed_node/logic.dart';
+import 'package:shtong/features/fixed_node/state.dart';
+import 'package:shtong/features/fixed_node/view.dart';
 import 'package:shtong/features/form/form.dart';
 import 'package:shtong/features/quick_connect/auto_connect.dart';
 import 'package:shtong/features/quick_connect/logic.dart';
@@ -64,6 +67,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
   /// when the selection lands on it and held across delay re-sorts
   /// (connectivity test, 10-minute node sync) until another node is
   /// selected.
+  final _fixedFailover = FixedNodeFailoverTracker();
   String? _pinnedNodeName;
   int? _pinnedNodeIndex;
 
@@ -358,7 +362,27 @@ class _HomeViewState extends ConsumerState<HomeView> {
               ? selection?.node
               : sceneNode);
     ref.listen(focusedNodeProvider, (previous, next) {
-      if (next != null && next != previous) _scrollToNode(next);
+      if (next != null && next != previous) {
+        _scrollToNode(next);
+        ref.read(fixedNodeProvider.notifier).lockFirstPick(next);
+      }
+    });
+    final fixedNode = ref.watch(fixedNodeProvider);
+    ref.listen(groupsProvider, (previous, next) {
+      final setting = ref.read(fixedNodeProvider);
+      final group = next.getGroup(fixedNodeGroupName);
+      if (_fixedFailover.update(
+        enabled: setting.active,
+        lockedNode: setting.nodeName,
+        currentExit: group?.realNow,
+      )) {
+        dialogs.showBanner(
+          localizeZh(
+            '$fixedNodeFailoverWarning：${group?.realNow ?? ''}',
+          ),
+          level: BannerLevel.error,
+        );
+      }
     });
     final scenePick = ref.watch(scenePickProvider);
     final connection = homeConnectionStateOf(
@@ -464,6 +488,26 @@ class _HomeViewState extends ConsumerState<HomeView> {
                         ),
                         trailing: const GlyphIcon(AppGlyphs.chevronForward),
                         onPressed: () => _openRoutingRule(mode),
+                      ),
+                      DecorationListItem(
+                        leading: const GlyphIcon(AppGlyphs.target),
+                        title: Text(localizeZh('固定节点')),
+                        subtitle: Text(
+                          localizeZh(
+                            fixedNode.active
+                                ? '${fixedNode.nodeName} · 账号类应用走固定出口'
+                                : fixedNode.enabled
+                                ? '选好节点后自动锁定 · $fixedNodeTagline'
+                                : '已关闭，全部流量自动选优',
+                          ),
+                        ),
+                        trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                        onPressed: () => unawaited(
+                          showNestedSheet<void>(
+                            context,
+                            builder: (_) => const FixedNodeSheet(),
+                          ),
+                        ),
                       ),
                       DecorationListItem(
                         leading: const GlyphIcon(AppGlyphs.target),

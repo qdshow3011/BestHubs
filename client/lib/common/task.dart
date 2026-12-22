@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:shtong/common/common.dart';
 import 'package:shtong/common/mitm_module.dart';
+import 'package:shtong/features/fixed_node/logic.dart';
 import 'package:shtong/enum/enum.dart';
 import 'package:shtong/models/models.dart';
 import 'package:flutter/foundation.dart';
@@ -505,6 +506,48 @@ Future<RealProfile> _makeRealProfileTask(MakeRealProfileState data) async {
         .map((item) => item.definition)
         .toList();
   }
+  // Behind a profile base the proxies stay in the Core, so the
+  // overlay key rides along for its merge to build the group.
+  var fixedRules = const <String>[];
+  final fixedRaw = rawConfig[fixedNodeOverlayKey];
+  if (fixedRaw is Map) {
+    final node = fixedRaw['node'];
+    final domains = fixedRaw['domains'] is List
+        ? [
+            for (final domain in fixedRaw['domains'] as List)
+              if (domain is String && domain.isNotEmpty) domain,
+          ]
+        : const <String>[];
+    if (node is String && node.isNotEmpty && domains.isNotEmpty) {
+      final groupsRaw = rawConfig['proxy-groups'];
+      if (groupsRaw is List) {
+        rawConfig.remove(fixedNodeOverlayKey);
+        final outbounds = outboundNamesOf(rawConfig);
+        if (outbounds.contains(node)) {
+          final backups = fixedRaw['backups'] is List
+              ? [
+                  for (final backup in fixedRaw['backups'] as List)
+                    if (backup is String &&
+                        backup != node &&
+                        outbounds.contains(backup))
+                      backup,
+                ]
+              : const <String>[];
+          final exists = groupsRaw.any(
+            (group) => group is Map && group['name'] == fixedNodeGroupName,
+          );
+          if (!exists) {
+            groupsRaw.add(fixedNodeGroupDefinition(node, backups));
+          }
+          fixedRules = fixedNodeRules(domains);
+        }
+      } else {
+        fixedRules = fixedNodeRules(domains);
+      }
+    } else {
+      rawConfig.remove(fixedNodeOverlayKey);
+    }
+  }
   final mitmRules = mitm.exits.isEmpty
       ? mitm.rules
       : mitmRulesWithExits(
@@ -522,6 +565,7 @@ Future<RealProfile> _makeRealProfileTask(MakeRealProfileState data) async {
     // QUIC hangs until apps fall back to TCP; refuse it up front.
     if (!rules.any((rule) => rule.contains('DST-PORT,443')))
       'AND,((NETWORK,UDP),(DST-PORT,443)),REJECT',
+    ...fixedRules,
     ...rules,
   ], panelHost: data.panelHost);
   final yaml = await _encodeYaml(Map<String, dynamic>.from(rawConfig));
