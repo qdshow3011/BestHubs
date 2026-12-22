@@ -368,6 +368,11 @@ class _HomeViewState extends ConsumerState<HomeView> {
       }
     });
     final fixedNode = ref.watch(fixedNodeProvider);
+    final fixedSubtitle = switch ((fixedNode.active, fixedNode.enabled)) {
+      (true, _) => '${fixedNode.nodeName} · 账号类应用走固定出口',
+      (false, true) => '选好节点后自动锁定 · $fixedNodeTagline',
+      (false, false) => '已关闭，全部流量自动选优',
+    };
     ref.listen(groupsProvider, (previous, next) {
       final setting = ref.read(fixedNodeProvider);
       final group = next.getGroup(fixedNodeGroupName);
@@ -490,15 +495,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
                       DecorationListItem(
                         leading: const GlyphIcon(AppGlyphs.target),
                         title: Text(localizeZh('固定节点')),
-                        subtitle: Text(
-                          localizeZh(
-                            fixedNode.active
-                                ? '${fixedNode.nodeName} · 账号类应用走固定出口'
-                                : fixedNode.enabled
-                                ? '选好节点后自动锁定 · $fixedNodeTagline'
-                                : '已关闭，全部流量自动选优',
-                          ),
-                        ),
+                        subtitle: Text(localizeZh(fixedSubtitle)),
                         trailing: const GlyphIcon(AppGlyphs.chevronForward),
                         onPressed: () => unawaited(
                           showNestedSheet<void>(
