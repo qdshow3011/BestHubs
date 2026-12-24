@@ -3,8 +3,7 @@
 import base64, json, os, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 API="https://api.appstoreconnect.apple.com"
 BUNDLE="com.getbesthubs.vpn"; BUILD=os.environ.get("BUILD_NUMBER","2026110462")
-EMAIL=os.environ.get("TESTER_EMAIL","")
-if not EMAIL: raise SystemExit("TESTER_EMAIL env is required")
+EMAIL=os.environ.get("TESTER_EMAIL","")  # optional: without it, only distribute the build
 def b64url(d): return base64.urlsafe_b64encode(d).rstrip(b"=").decode()
 def make_jwt(key_path,key_id,issuer):
     h={"alg":"ES256","kid":key_id,"typ":"JWT"}; now=int(time.time())
@@ -61,16 +60,17 @@ def main():
         _,created=asc.call("POST","/v1/betaGroups",{"data":{"type":"betaGroups","attributes":{"name":"Internal","isInternalGroup":True,"hasAccessToAllBuilds":True},"relationships":{"app":{"data":{"type":"apps","id":app_id}}}}})
         group=created["data"]; print("created internal group",group["id"])
     gid=group["id"]
-    # tester
-    q=urllib.parse.urlencode({"filter[email]":EMAIL})
-    _,testers=asc.call("GET",f"/v1/betaTesters?{q}")
-    if testers.get("data"):
-        tid=testers["data"][0]["id"]; print("tester exists",tid,testers["data"][0]["attributes"])
-        code,_=asc.call("POST",f"/v1/betaGroups/{gid}/relationships/betaTesters",{"data":[{"type":"betaTesters","id":tid}]},ok=(204,409,422))
-        print("add tester to group status",code)
-    else:
-        _,created=asc.call("POST","/v1/betaTesters",{"data":{"type":"betaTesters","attributes":{"email":EMAIL,"firstName":"zukai","lastName":"Chen"},"relationships":{"betaGroups":{"data":[{"type":"betaGroups","id":gid}]}}}})
-        print("created tester",created["data"]["id"])
+    if EMAIL:
+        # tester
+        q=urllib.parse.urlencode({"filter[email]":EMAIL})
+        _,testers=asc.call("GET",f"/v1/betaTesters?{q}")
+        if testers.get("data"):
+            tid=testers["data"][0]["id"]; print("tester exists",tid,testers["data"][0]["attributes"])
+            code,_=asc.call("POST",f"/v1/betaGroups/{gid}/relationships/betaTesters",{"data":[{"type":"betaTesters","id":tid}]},ok=(204,409,422))
+            print("add tester to group status",code)
+        else:
+            _,created=asc.call("POST","/v1/betaTesters",{"data":{"type":"betaTesters","attributes":{"email":EMAIL,"firstName":"zukai","lastName":"Chen"},"relationships":{"betaGroups":{"data":[{"type":"betaGroups","id":gid}]}}}})
+            print("created tester",created["data"]["id"])
     # distribute build to group
     code,resp=asc.call("POST",f"/v1/betaGroups/{gid}/relationships/builds",{"data":[{"type":"builds","id":build["id"]}]},ok=(204,409,422))
     print("add build to group status",code,resp if code!=204 else "")
