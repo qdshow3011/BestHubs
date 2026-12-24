@@ -28,6 +28,7 @@ class XboardState {
     this.servers = const [],
     this.serversEtag,
     this.paymentMethods = const [],
+    this.rechargePricing,
     this.tickets = const [],
     this.invite,
     this.vpnUsage,
@@ -57,6 +58,10 @@ class XboardState {
   final List<XboardNode> servers;
   final String? serversEtag;
   final List<XboardPaymentMethod> paymentMethods;
+
+  /// Pricing as last sent with payment-methods; the recharge screen
+  /// reads tiers and the suggested amount from here first.
+  final XboardPricing? rechargePricing;
   final List<XboardTicket> tickets;
   final XboardInviteInfo? invite;
   final XboardVpnUsage? vpnUsage;
@@ -104,7 +109,8 @@ class XboardState {
   int get rechargeMinCents =>
       bootstrap?.rechargeMinCents ?? pricing?.minRechargeCents ?? 10000;
 
-  XboardPricing? get pricing => aiOverview?.pricing ?? bootstrap?.pricing;
+  XboardPricing? get pricing =>
+      rechargePricing ?? aiOverview?.pricing ?? bootstrap?.pricing;
 
   XboardState copyWith({
     String? baseUrl,
@@ -115,6 +121,7 @@ class XboardState {
     List<XboardNode>? servers,
     String? serversEtag,
     List<XboardPaymentMethod>? paymentMethods,
+    XboardPricing? rechargePricing,
     List<XboardTicket>? tickets,
     XboardInviteInfo? invite,
     XboardVpnUsage? vpnUsage,
@@ -148,6 +155,7 @@ class XboardState {
       servers: servers ?? this.servers,
       serversEtag: serversEtag ?? this.serversEtag,
       paymentMethods: paymentMethods ?? this.paymentMethods,
+      rechargePricing: rechargePricing ?? this.rechargePricing,
       tickets: tickets ?? this.tickets,
       invite: invite ?? this.invite,
       vpnUsage: vpnUsage ?? this.vpnUsage,
@@ -394,8 +402,11 @@ class Xboard extends _$Xboard {
   }
 
   Future<void> refreshPaymentMethods() async {
-    final methods = await _guarded(() => _api().getPaymentMethods());
-    state = state.copyWith(paymentMethods: methods);
+    final result = await _guarded(() => _api().getPaymentMethodsResult());
+    state = state.copyWith(
+      paymentMethods: result.methods,
+      rechargePricing: result.pricing,
+    );
   }
 
   Future<void> refreshTickets() async {

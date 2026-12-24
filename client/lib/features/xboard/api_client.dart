@@ -756,11 +756,16 @@ class XboardApiClient {
     return xboardAsInt(data['status']);
   }
 
+  /// The panel answers an object `{methods, channels, pricing}`
+  /// (older panels sent a bare method list); both parse here, and
+  /// the pricing block is carried through for the recharge screen.
+  Future<XboardPaymentMethodsResult> getPaymentMethodsResult() async {
+    final data = await _get('/api/v1/user/balance/payment-methods');
+    return XboardPaymentMethodsResult.fromData(data);
+  }
+
   Future<List<XboardPaymentMethod>> getPaymentMethods() async {
-    return [
-      for (final item in await _getList('/api/v1/user/balance/payment-methods'))
-        XboardPaymentMethod.fromJson(item),
-    ];
+    return (await getPaymentMethodsResult()).methods;
   }
 
   Future<List<XboardTicket>> ticketFetch({int? id}) async {

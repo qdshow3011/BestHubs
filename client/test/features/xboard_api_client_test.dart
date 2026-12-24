@@ -448,9 +448,29 @@ void main() {
           'trade_no': 'R1',
         }),
         '/api/v1/user/balance/check': _ok(1),
-        '/api/v1/user/balance/payment-methods': _ok([
-          {'id': 1, 'name': 'Alipay'},
-        ]),
+        // Real panel shape: object with methods/channels/pricing.
+        '/api/v1/user/balance/payment-methods': _ok({
+          'methods': [
+            {
+              'id': 1,
+              'name': 'Alipay',
+              'payment': 'EPay',
+              'icon': '',
+              'handling_fee_fixed': 0,
+              'handling_fee_percent': 0,
+            },
+          ],
+          'channels': [
+            {'code': 'kepay', 'enabled': true},
+          ],
+          'entity': {'display_name': 'BestHubs'},
+          'pricing': {
+            'traffic_price_cents_per_gb': 35,
+            'recharge_min_cents': 30000,
+            'recharge_tiers_cents': [30000, 60000, 90000],
+            'hkd_cny_rate': 0.92,
+          },
+        }),
         '/api/v1/user/ai/keys': _ok({
           'keys': [
             {'id': 7, 'name': 'app', 'enabled': true},
@@ -468,6 +488,11 @@ void main() {
       expect(adapter.requests.last.data, {'amount': 5000, 'method': 1});
       final methods = await client.getPaymentMethods();
       expect(methods.single.id, 1);
+      final paymentMethods = await client.getPaymentMethodsResult();
+      expect(paymentMethods.methods.single.name, 'Alipay');
+      expect(paymentMethods.channels.single['code'], 'kepay');
+      expect(paymentMethods.pricing?.minRechargeCents, 30000);
+      expect(paymentMethods.pricing?.rechargeTiersCents, [30000, 60000, 90000]);
       expect(
         adapter.requests.last.uri.path,
         '/api/v1/user/balance/payment-methods',
@@ -478,6 +503,21 @@ void main() {
       expect(await client.rechargeCheck('R1'), 1);
       expect(adapter.requests.last.uri.path, '/api/v1/user/balance/check');
       expect(adapter.requests.last.uri.queryParameters['trade_no'], 'R1');
+    });
+
+    test('payment methods accepts the older bare list shape', () async {
+      final (:adapter, :client) = _client({
+        '/api/v1/user/balance/payment-methods': _ok([
+          {'id': 2, 'name': 'WechatPay'},
+        ]),
+      });
+      final result = await client.getPaymentMethodsResult();
+      expect(result.methods.single.id, 2);
+      expect(result.pricing, isNull);
+      expect(
+        adapter.requests.single.uri.path,
+        '/api/v1/user/balance/payment-methods',
+      );
     });
   });
 

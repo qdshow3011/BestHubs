@@ -7,6 +7,25 @@ attached to GitHub Releases.
 发行版只通过官网分发。本文件在仓库内记录版本说明，
 GitHub Release 不挂安装包。
 
+## 0.2.19 (build 2026110470) — 2026-12-24
+
+- Fixed balance recharge: payment methods parse the panel's
+  `{methods, channels, pricing}` object (older bare list still
+  works), tiers and the suggested amount come from server pricing,
+  custom amounts accept any positive value, and no handling fee is
+  shown that is not charged. QR payments (type 0) stay in-app
+  showing the code; redirect payments (type 1) jump out with a
+  copy-link fallback and a launch-failure notice. Returning to the
+  app and a short poll check the order automatically; cancelled
+  orders are shown as cancelled. Tapping recharge while signed out
+  guides to login. Real-device verification pending.
+- 修复余额充值：支付方式解析面板 `{methods, channels, pricing}`
+  对象（兼容旧数组形状），档位与建议金额按服务端 pricing 下发，
+  自定义金额任意正数，不再展示未收取的手续费。扫码支付
+  （type 0）留在应用内展示二维码，跳转支付（type 1）外跳并提供
+  复制链接与打开失败提示。回前台自动查单并短轮询，已取消订单
+  显示已取消。未登录点充值引导登录。真机验证待确认。
+
 ## 0.2.18 (build 2026110469) — 2026-12-22
 
 - Fixed-node mode: after a failover the backup becomes the locked

@@ -357,6 +357,42 @@ void main() {
       );
       expect(const XboardCheckoutResult(type: -1).paymentUrl, isNull);
       expect(const XboardCheckoutResult(type: -1).paymentCode, isNull);
+      // Type 0 QR content is often an https URL; it is never a
+      // redirect link, and type 1 never renders as a QR code.
+      const qr = XboardCheckoutResult(
+        type: 0,
+        data: 'https://example.invalid/qr-pay',
+      );
+      expect(qr.paymentUrl, isNull);
+      expect(qr.paymentCode, 'https://example.invalid/qr-pay');
+      const redirect = XboardCheckoutResult(
+        type: 1,
+        data: 'https://example.invalid/pay',
+      );
+      expect(redirect.paymentCode, isNull);
+    });
+
+    test('payment methods result parses object and list shapes', () {
+      final object = XboardPaymentMethodsResult.fromData({
+        'methods': [
+          {'id': 1, 'name': 'Alipay'},
+        ],
+        'channels': [
+          {'code': 'kepay'},
+        ],
+        'pricing': {
+          'recharge_min_cents': 30000,
+          'recharge_tiers_cents': [30000, 60000],
+        },
+      });
+      expect(object.methods.single.id, 1);
+      expect(object.channels.single['code'], 'kepay');
+      expect(object.pricing?.rechargeTiersCents, [30000, 60000]);
+      final list = XboardPaymentMethodsResult.fromData([
+        {'id': 3, 'name': 'Card'},
+      ]);
+      expect(list.methods.single.id, 3);
+      expect(list.pricing, isNull);
     });
 
     test('checkout type 2 carries the balance shortfall', () {

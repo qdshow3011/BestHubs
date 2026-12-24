@@ -454,8 +454,17 @@ class XboardPricing {
   });
 
   static XboardPricing? fromJson(Map<String, Object?> json) {
+    // Accepts the pricing map itself (payment-methods sends it as
+    // data.pricing) as well as a wrapper carrying it under
+    // pricing/price_params (bootstrap, balance info).
     final nested =
-        xboardAsMap(json['pricing']) ?? xboardAsMap(json['price_params']);
+        xboardAsMap(json['pricing']) ??
+        xboardAsMap(json['price_params']) ??
+        (json.containsKey('recharge_tiers_cents') ||
+                json.containsKey('recharge_min_cents') ||
+                json.containsKey('traffic_price_cents_per_gb')
+            ? json
+            : null);
     if (nested == null) return null;
     final trafficCents = xboardAsNullableInt(
       nested['traffic_price_cents_per_gb'],
@@ -484,14 +493,14 @@ class XboardPricing {
         nested['recharge_min_cents'] ?? nested['min_recharge_cents'],
       ),
       rechargeTiersCents: [
-        if (tiersRaw is List)
+        if (tiersRaw is List && tiersRaw.isNotEmpty)
           for (final tier in tiersRaw)
             if (xboardAsNullableInt(tier) case final cents? when cents > 0)
-              cents
-            else if (tiersYuanRaw is List)
-              for (final tier in tiersYuanRaw)
-                if (xboardAsNullableDouble(tier) case final yuan? when yuan > 0)
-                  (yuan * 100).round(),
+              cents,
+        if ((tiersRaw is! List || tiersRaw.isEmpty) && tiersYuanRaw is List)
+          for (final tier in tiersYuanRaw)
+            if (xboardAsNullableDouble(tier) case final yuan? when yuan > 0)
+              (yuan * 100).round(),
       ],
       balanceWarnCents: xboardAsNullableInt(nested['balance_warn_cents']),
     );
@@ -844,6 +853,53 @@ class XboardPaymentMethod {
   final int handlingFeePercent;
 }
 
+/// Payment-methods answer in both shapes the panel has sent: the
+/// current object `{methods, channels, pricing, ...}` and the older
+/// bare method list. Pricing rides along so recharge tiers and the
+/// suggested amount always come from the server, never a client
+/// constant.
+class XboardPaymentMethodsResult {
+  const XboardPaymentMethodsResult({
+    this.methods = const [],
+    this.channels = const [],
+    this.pricing,
+  });
+
+  factory XboardPaymentMethodsResult.fromData(Object? data) {
+    if (data is List) {
+      return XboardPaymentMethodsResult(methods: _methodsOf(data));
+    }
+    final map = xboardAsMap(data);
+    if (map == null) return const XboardPaymentMethodsResult();
+    // _envelopeData wraps a bare list payload as {items: [...]}.
+    final items = map['items'];
+    if (items is List && map['methods'] == null) {
+      return XboardPaymentMethodsResult(methods: _methodsOf(items));
+    }
+    final methods = map['methods'];
+    final channels = map['channels'];
+    return XboardPaymentMethodsResult(
+      methods: methods is List ? _methodsOf(methods) : const [],
+      channels: channels is List
+          ? [for (final item in channels) ?xboardAsMap(item)]
+          : const [],
+      pricing: XboardPricing.fromJson(map),
+    );
+  }
+
+  static List<XboardPaymentMethod> _methodsOf(List<Object?> items) {
+    return [
+      for (final item in items)
+        if (xboardAsMap(item) case final map?)
+          XboardPaymentMethod.fromJson(map),
+    ];
+  }
+
+  final List<XboardPaymentMethod> methods;
+  final List<Map<String, Object?>> channels;
+  final XboardPricing? pricing;
+}
+
 class XboardOrder {
   const XboardOrder({
     required this.id,
@@ -942,7 +998,11 @@ class XboardCheckoutResult {
     return data == null ? null : xboardAsNullableInt(data['balance']);
   }
 
+  /// Redirect target, type 1 only. A type 0 payload is QR content
+  /// (often itself an https URL) and must never be auto-opened as a
+  /// payment link.
   String? get paymentUrl {
+    if (type != 1) return null;
     final data = this.data;
     if (data is String && data.startsWith('http')) return data;
     if (data is Map<String, Object?>) {
@@ -952,12 +1012,14 @@ class XboardCheckoutResult {
     return null;
   }
 
+  /// QR content, type 0 only.
   String? get paymentCode {
+    if (type != 0) return null;
     final data = this.data;
-    if (data is String) return data;
+    if (data is String && data.isNotEmpty) return data;
     if (data is Map<String, Object?>) {
-      final code = data['qrcode'] ?? data['code'];
-      if (code is String) return code;
+      final code = data['qrcode'] ?? data['code'] ?? data['url'];
+      if (code is String && code.isNotEmpty) return code;
     }
     return null;
   }
