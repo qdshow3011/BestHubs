@@ -5884,9 +5884,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get mineOverallUsage => '全体の使用量';
 
   @override
-  String get usageMoreQuery => 'さらに照会';
-
-  @override
   String get usageLast5Days => '最近5日間';
 
   @override

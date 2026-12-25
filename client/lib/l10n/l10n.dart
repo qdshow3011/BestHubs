@@ -10872,12 +10872,6 @@ abstract class AppLocalizations {
   /// **'Overall usage'**
   String get mineOverallUsage;
 
-  /// No description provided for @usageMoreQuery.
-  ///
-  /// In en, this message translates to:
-  /// **'More queries'**
-  String get usageMoreQuery;
-
   /// No description provided for @usageLast5Days.
   ///
   /// In en, this message translates to:

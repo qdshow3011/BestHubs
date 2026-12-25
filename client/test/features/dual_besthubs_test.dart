@@ -47,10 +47,7 @@ void main() {
     expect(shownPageLabelOf(PageLabel.config, items), PageLabel.mine);
   });
 
-  test('privacy disclosure states collection and no third-party sale', () {
-    expect(pureVpnPrivacyContent, contains('客户端统计为源'));
-    expect(pureVpnPrivacyContent, contains('不向第三方出售'));
-    expect(pureVpnPrivacyContent, contains('不收集你的浏览内容'));
+  test('shared account and connection exclusion notes remain', () {
     expect(sharedAccountNote, contains('设备上限按账号计算'));
     expect(connectionExclusionNote, contains('只能运行一个 VPN'));
   });

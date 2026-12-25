@@ -14,9 +14,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'stats_logic.dart';
 
-/// Range picker shared by every daily statistic: five days by default,
-/// the rest behind the more-queries toggle.
-class StatsRangeBar extends StatefulWidget {
+/// Range picker shared by every daily statistic: all four ranges
+/// （近5天/近30天/本月/自定义） flat, five days by default.
+class StatsRangeBar extends StatelessWidget {
   const StatsRangeBar({
     super.key,
     required this.range,
@@ -27,52 +27,27 @@ class StatsRangeBar extends StatefulWidget {
   final ValueChanged<StatsRange> onChanged;
 
   @override
-  State<StatsRangeBar> createState() => _StatsRangeBarState();
-}
-
-class _StatsRangeBarState extends State<StatsRangeBar> {
-  var _more = false;
-
-  @override
   Widget build(BuildContext context) {
     final l10n = context.appLocalizations;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(
-            context.listInsets.margin,
-            8,
-            context.listInsets.margin,
-            8,
-          ),
-          child: SegmentedControl<StatsRange>(
-            size: TonalButtonSize.section,
-            stretches: true,
-            segments: [
-              (StatsRange.last5, l10n.usageLast5Days),
-              if (_more || widget.range != StatsRange.last5) ...[
-                (StatsRange.last30, l10n.usageRange30),
-                (StatsRange.month, l10n.aiUsageRangeMonth),
-                (StatsRange.custom, l10n.usageRangeCustom),
-              ],
-            ],
-            value: widget.range,
-            onChanged: widget.onChanged,
-          ),
-        ),
-        if (!_more && widget.range == StatsRange.last5)
-          Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: context.listInsets.margin,
-            ),
-            child: DecorationListItem(
-              leading: const GlyphIcon(AppGlyphs.moreCircle),
-              title: Text(l10n.usageMoreQuery),
-              onPressed: () => setState(() => _more = true),
-            ),
-          ),
-      ],
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        context.listInsets.margin,
+        8,
+        context.listInsets.margin,
+        8,
+      ),
+      child: SegmentedControl<StatsRange>(
+        size: TonalButtonSize.section,
+        stretches: true,
+        segments: [
+          (StatsRange.last5, l10n.usageLast5Days),
+          (StatsRange.last30, l10n.usageRange30),
+          (StatsRange.month, l10n.aiUsageRangeMonth),
+          (StatsRange.custom, l10n.usageRangeCustom),
+        ],
+        value: range,
+        onChanged: onChanged,
+      ),
     );
   }
 }

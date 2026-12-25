@@ -7,6 +7,22 @@ attached to GitHub Releases.
 发行版只通过官网分发。本文件在仓库内记录版本说明，
 GitHub Release 不挂安装包。
 
+## 0.2.20 (build 2026110471) — 2026-12-25
+
+- Removed the fixed-node mode entirely: no account-domain routing
+  injection, no first-pick auto-lock, no failover-to-backup alert and
+  no fixed-node entry or settings; manual node selection and
+  auto-best selection work as before. The data page now shows all
+  four ranges （近5天/近30天/本月/自定义） flat with no more-queries
+  fold. The in-app privacy-and-data disclosure page, its Mine entry
+  and the manual chapter are removed. Real-device verification
+  pending.
+- 整体取消固定节点：删除账号域名分流注入、首次选节点自动锁定、
+  切备用告警与固定节点入口/设置，恢复手动选节点与自动选优。
+  数据页近5天/近30天/本月/自定义四范围平铺，取消「更多查询」
+  折叠。App 内隐私与数据明示入口、页面与手册章节全删。
+  真机验证待确认。
+
 ## 0.2.19 (build 2026110470) — 2026-12-24
 
 - Fixed balance recharge: payment methods parse the panel's

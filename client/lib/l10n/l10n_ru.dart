@@ -6105,9 +6105,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get mineOverallUsage => 'Общее использование';
 
   @override
-  String get usageMoreQuery => 'Ещё запросы';
-
-  @override
   String get usageLast5Days => 'Последние 5 дней';
 
   @override

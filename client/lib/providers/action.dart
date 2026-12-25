@@ -12,8 +12,6 @@ import 'package:shtong/common/release_asset.dart';
 import 'package:shtong/core/core.dart';
 import 'package:shtong/database/database.dart';
 import 'package:shtong/enum/enum.dart';
-import 'package:shtong/features/fixed_node/logic.dart';
-import 'package:shtong/features/fixed_node/state.dart';
 import 'package:shtong/features/quick_connect/node_override.dart';
 import 'package:shtong/features/quick_connect/state.dart';
 import 'package:shtong/features/xboard/api_client.dart';

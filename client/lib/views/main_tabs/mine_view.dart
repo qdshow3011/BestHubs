@@ -14,7 +14,6 @@ import 'package:shtong/ui/icons/icons.dart';
 import 'package:shtong/views/tools.dart';
 
 import 'config_view.dart';
-import 'privacy_view.dart';
 
 import 'package:shtong/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
@@ -128,13 +127,6 @@ class _MineViewState extends ConsumerState<MineView> {
                       ref.read(autoConnectProvider.notifier).setEnabled(value),
                     ),
                   ),
-                ),
-              if (isPureVpnFlavor)
-                ListItem.open(
-                  leading: const GlyphIcon(AppGlyphs.lock),
-                  title: Text(localizeZh(pureVpnPrivacyTitle)),
-                  subtitle: Text(localizeZh('账号共享、连接互斥与数据收集说明')),
-                  widget: const PureVpnPrivacyView(),
                 ),
               ListItem.open(
                 leading: const GlyphIcon(AppGlyphs.settings),

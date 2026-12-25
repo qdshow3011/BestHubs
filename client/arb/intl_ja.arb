@@ -1851,7 +1851,6 @@
   "configTokenTraffic": "トークン使用量",
   "configAiModel": "AIモデル設定",
   "mineOverallUsage": "全体の使用量",
-  "usageMoreQuery": "さらに照会",
   "usageLast5Days": "最近5日間",
   "usageRange30": "最近30日間",
   "usageRangeCustom": "カスタム範囲",

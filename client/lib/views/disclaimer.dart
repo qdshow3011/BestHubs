@@ -39,13 +39,7 @@ class DisclaimerView extends StatelessWidget {
     ),
     (title: l.disclaimerWarrantyTitle, content: l.disclaimerWarrantyContent),
     (title: l.disclaimerLiabilityTitle, content: l.disclaimerLiabilityContent),
-    if (isPureVpnFlavor)
-      (
-        title: localizeZh(pureVpnPrivacyTitle),
-        content: localizeZh(pureVpnPrivacyContent),
-      )
-    else
-      (title: l.disclaimerPrivacyTitle, content: l.disclaimerPrivacyContent),
+    (title: l.disclaimerPrivacyTitle, content: l.disclaimerPrivacyContent),
     (title: l.disclaimerLicenseTitle, content: l.disclaimerLicenseContent),
     (title: l.disclaimerChangesTitle, content: l.disclaimerChangesContent),
     (title: l.disclaimerAcceptTitle, content: l.disclaimerAcceptContent),

@@ -6158,9 +6158,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get mineOverallUsage => 'Uso general';
 
   @override
-  String get usageMoreQuery => 'Más consultas';
-
-  @override
   String get usageLast5Days => 'Últimos 5 días';
 
   @override

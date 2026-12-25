@@ -26,7 +26,6 @@ enum _UsageRange { days5, days30, month, custom }
 
 class _AiUsageViewState extends ConsumerState<AiUsageView> {
   var _range = _UsageRange.days5;
-  var _more = false;
   final _from = TextEditingController();
   final _to = TextEditingController();
   XboardAiUsageDetail? _detail;
@@ -118,11 +117,9 @@ class _AiUsageViewState extends ConsumerState<AiUsageView> {
               stretches: true,
               segments: [
                 (_UsageRange.days5, l10n.usageLast5Days),
-                if (_more || _range != _UsageRange.days5) ...[
-                  (_UsageRange.days30, l10n.aiUsageRange30),
-                  (_UsageRange.month, l10n.aiUsageRangeMonth),
-                  (_UsageRange.custom, l10n.usageRangeCustom),
-                ],
+                (_UsageRange.days30, l10n.aiUsageRange30),
+                (_UsageRange.month, l10n.aiUsageRangeMonth),
+                (_UsageRange.custom, l10n.usageRangeCustom),
               ],
               value: _range,
               onChanged: (range) {
@@ -131,16 +128,6 @@ class _AiUsageViewState extends ConsumerState<AiUsageView> {
               },
             ),
           ),
-          if (!_more && _range == _UsageRange.days5)
-            generateSection(
-              items: [
-                DecorationListItem(
-                  leading: const GlyphIcon(AppGlyphs.moreCircle),
-                  title: Text(l10n.usageMoreQuery),
-                  onPressed: () => setState(() => _more = true),
-                ),
-              ],
-            ),
           if (_range == _UsageRange.custom)
             Padding(
               padding: EdgeInsets.symmetric(

@@ -2239,7 +2239,6 @@
   "configTokenTraffic": "Token usage",
   "configAiModel": "AI model setup",
   "mineOverallUsage": "Overall usage",
-  "usageMoreQuery": "More queries",
   "usageLast5Days": "Last 5 days",
   "usageRange30": "Last 30 days",
   "usageRangeCustom": "Custom range",

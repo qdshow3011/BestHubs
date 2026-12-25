@@ -5787,9 +5787,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mineOverallUsage => '整体用量统计';
 
   @override
-  String get usageMoreQuery => '更多查询';
-
-  @override
   String get usageLast5Days => '最近五天';
 
   @override
@@ -11985,9 +11982,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get mineOverallUsage => '整體用量統計';
-
-  @override
-  String get usageMoreQuery => '更多查詢';
 
   @override
   String get usageLast5Days => '最近五天';

@@ -5960,9 +5960,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get mineOverallUsage => '전체 사용량';
 
   @override
-  String get usageMoreQuery => '더 조회';
-
-  @override
   String get usageLast5Days => '최근 5일';
 
   @override

@@ -1851,7 +1851,6 @@
   "configTokenTraffic": "Uso de tokens",
   "configAiModel": "Configuración del modelo de IA",
   "mineOverallUsage": "Uso general",
-  "usageMoreQuery": "Más consultas",
   "usageLast5Days": "Últimos 5 días",
   "usageRange30": "Últimos 30 días",
   "usageRangeCustom": "Rango personalizado",

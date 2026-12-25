@@ -1872,7 +1872,6 @@
   "configTokenTraffic": "Token流量統計",
   "configAiModel": "AI模型設定",
   "mineOverallUsage": "整體用量統計",
-  "usageMoreQuery": "更多查詢",
   "usageLast5Days": "最近五天",
   "usageRange30": "最近30天",
   "usageRangeCustom": "自訂範圍",

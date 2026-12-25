@@ -1851,7 +1851,6 @@
   "configTokenTraffic": "토큰 사용량",
   "configAiModel": "AI 모델 설정",
   "mineOverallUsage": "전체 사용량",
-  "usageMoreQuery": "더 조회",
   "usageLast5Days": "최근 5일",
   "usageRange30": "최근 30일",
   "usageRangeCustom": "사용자 지정 범위",

@@ -1851,7 +1851,6 @@
   "configTokenTraffic": "Использование токенов",
   "configAiModel": "Настройка модели ИИ",
   "mineOverallUsage": "Общее использование",
-  "usageMoreQuery": "Ещё запросы",
   "usageLast5Days": "Последние 5 дней",
   "usageRange30": "Последние 30 дней",
   "usageRangeCustom": "Свой диапазон",
