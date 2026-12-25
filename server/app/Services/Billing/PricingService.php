@@ -21,7 +21,7 @@ class PricingService
         'usd_cny_rate' => [7.2, '美元汇率', '人民币/美元'],
         // 方案七第4项：港币汇算（¥0.35/GB ≈ HK$0.38/GB，后台可调）
         'hkd_cny_rate' => [0.92, '港币汇率', '人民币/港币'],
-        'recharge_min_cents' => [10000, '最低充值金额', '分（¥100）'],
+        'recharge_min_cents' => [30000, '建议充值金额', '分（建议 ¥300 以上，充值不限额）'],
         'recharge_tiers_cents' => [[10000, 20000, 50000, 100000], '充值档位', '分'],
         'balance_warn_cents' => [500, '余额预警阈值', '分（¥5），低于强提示阈值 ¥1'],
         'balance_strong_warn_cents' => [100, '余额强提示阈值', '分（¥1）'],
@@ -29,7 +29,7 @@ class PricingService
         // 方案3第12项：邀请按被邀请人每笔充值返佣，默认 8%，后台可调、
         // 调整经调价公告即时生效、只影响调整后的新充值（逐笔记录比例快照）。
         // 旧固定奖励参数 invite_reward_cents / invite_first_recharge_min_cents 已废止。
-        'invite_commission_rate_percent' => [8.0, '邀请返佣比例', '%（被邀请人每笔余额充值返佣）'],
+        'invite_commission_rate_percent' => [8.0, '邀请赠送比例', '%（被邀请人每笔余额充值赠送账户余额）'],
         'trial_traffic_gb' => [10, '免费试用流量', 'GB'],
         'trial_days' => [7, '免费试用天数', '天'],
         'balance_default_group_id' => [0, '余额制默认权限组', '0=自动取套餐最常用组'],
@@ -79,6 +79,10 @@ class PricingService
         $out['traffic_price_yuan_per_gb'] = round($out['traffic_price_cents_per_gb'] / 100, 4);
         $out['recharge_tiers_yuan'] = array_map(fn ($c) => $c / 100, $out['recharge_tiers_cents']);
         $out['recharge_min_yuan'] = $out['recharge_min_cents'] / 100;
+        // 充值不限额：recharge_min_cents 仅为建议金额（默认 ¥300），不是硬最低。
+        $out['recharge_unlimited'] = true;
+        $out['recharge_suggested_cents'] = $out['recharge_min_cents'];
+        $out['recharge_suggested_yuan'] = $out['recharge_min_yuan'];
         $out['annual_fee_yuan'] = $out['annual_fee_cents'] / 100;
         // 方案七：港币汇算展示（流量单价/充值档位），以后台汇率为准
         $hkdRate = max(0.0001, (float) $out['hkd_cny_rate']);

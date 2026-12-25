@@ -205,7 +205,7 @@ class _XboardAiViewState extends ConsumerState<XboardAiView> {
               title: Text(localizeZh('充值开通')),
               subtitle: Text(
                 localizeZh(
-                  '最低充值 ${formatCents(state.rechargeMinCents)}，'
+                  '充值不限额，建议 ${formatCents(state.rechargeMinCents)} 以上，'
                   '到账后 VPN 与 AI 全部开通',
                 ),
               ),

@@ -4182,7 +4182,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get xboardBalance => 'Balance';
 
   @override
-  String get xboardCommissionBalance => 'Commission balance';
+  String get xboardCommissionBalance => 'プレゼント残高';
 
   @override
   String get xboardRecharge => 'Recharge';
@@ -4397,10 +4397,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get xboardInviteInvited => 'Invited';
 
   @override
-  String get xboardInviteCommission => 'Commission';
+  String get xboardInviteCommission => '累計プレゼント残高';
 
   @override
-  String get xboardInviteRate => 'Commission rate';
+  String get xboardInviteRate => '招待プレゼント率';
 
   @override
   String get xboardInviteCopy => 'Copy code';
@@ -6176,7 +6176,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get authServerError => 'サーバーエラーです。しばらくしてからお試しください';
 
   @override
-  String get authInsufficientBalance => '残高不足です。チャージしてください（最低100元）';
+  String get authInsufficientBalance => '残高不足です。チャージしてください（上限なし、¥300以上推奨）';
 
   @override
   String get planDiscontinued => 'プランは廃止され、残高による従量課金になりました';
@@ -6200,7 +6200,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get accountStatusTrial => '無料トライアル中。チャージで全ノードとAIが使えます';
 
   @override
-  String get accountStatusInsufficient => '残高不足です。チャージしてください（最低100元）';
+  String get accountStatusInsufficient => '残高不足です。チャージしてください（上限なし、¥300以上推奨）';
 
   @override
   String get accountStatusBanned => 'アカウント停止中';

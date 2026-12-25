@@ -128,7 +128,7 @@ class AiController extends Controller
         $overview = $this->entitlements->overview($user);
         if (!$overview['active']) {
             return $this->fail([402, ($overview['status'] ?? null) === 'trial_only'
-                ? '试用期仅 VPN，充值（最低 100 元）后可用 AI' : '余额不足，请充值（最低 100 元）后使用 AI',
+                ? '试用期仅 VPN，充值（充值不限额，建议 ¥300 以上）后可用 AI' : '余额不足，请充值（充值不限额，建议 ¥300 以上）后使用 AI',
                 'insufficient_balance']);
         }
         if ($overview['key_limit'] !== null

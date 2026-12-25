@@ -4259,7 +4259,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get xboardBalance => 'Balance';
 
   @override
-  String get xboardCommissionBalance => 'Commission balance';
+  String get xboardCommissionBalance => '선물 잔액';
 
   @override
   String get xboardRecharge => 'Recharge';
@@ -4473,10 +4473,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get xboardInviteInvited => 'Invited';
 
   @override
-  String get xboardInviteCommission => 'Commission';
+  String get xboardInviteCommission => '누적 선물 잔액';
 
   @override
-  String get xboardInviteRate => 'Commission rate';
+  String get xboardInviteRate => '초대 선물 비율';
 
   @override
   String get xboardInviteCopy => 'Copy code';
@@ -6254,7 +6254,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get authServerError => '서버 오류입니다. 나중에 다시 시도하세요';
 
   @override
-  String get authInsufficientBalance => '잔액이 부족합니다. 충전하세요(최소 100위안)';
+  String get authInsufficientBalance => '잔액이 부족합니다. 충전하세요(최소 금액 없음, ¥300 이상 권장)';
 
   @override
   String get planDiscontinued => '요금제는 폐지되었고 잔액 종량제로 전환되었습니다';
@@ -6278,7 +6278,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get accountStatusTrial => '무료 체험 중, 충전하면 모든 노드와 AI 사용 가능';
 
   @override
-  String get accountStatusInsufficient => '잔액 부족, 충전하세요(최소 100위안)';
+  String get accountStatusInsufficient => '잔액 부족, 충전하세요(최소 금액 없음, ¥300 이상 권장)';
 
   @override
   String get accountStatusBanned => '계정 비활성화';

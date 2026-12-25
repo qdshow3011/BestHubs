@@ -208,8 +208,8 @@ class StatController extends Controller
         return match ($type) {
             'paid_total' => '收款金额',
             'paid_count' => '收款笔数',
-            'commission_total' => '佣金金额(已发放)',
-            'commission_count' => '佣金笔数(已发放)',
+            'commission_total' => '赠送金额(已发放)',
+            'commission_count' => '赠送笔数(已发放)',
             default => $type
         };
     }

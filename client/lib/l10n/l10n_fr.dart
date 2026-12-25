@@ -4436,7 +4436,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get xboardBalance => 'Balance';
 
   @override
-  String get xboardCommissionBalance => 'Commission balance';
+  String get xboardCommissionBalance => 'Solde cadeau';
 
   @override
   String get xboardRecharge => 'Recharge';
@@ -4652,10 +4652,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get xboardInviteInvited => 'Invited';
 
   @override
-  String get xboardInviteCommission => 'Commission';
+  String get xboardInviteCommission => 'Total des cadeaux';
 
   @override
-  String get xboardInviteRate => 'Commission rate';
+  String get xboardInviteRate => 'Taux de cadeau d\'invitation';
 
   @override
   String get xboardInviteCopy => 'Copy code';
@@ -6475,7 +6475,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get authInsufficientBalance =>
-      'Solde insuffisant, rechargez (minimum 100 ¥)';
+      'Solde insuffisant, rechargez (sans minimum ; 300 ¥ ou plus recommandé)';
 
   @override
   String get planDiscontinued =>
@@ -6502,7 +6502,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get accountStatusInsufficient =>
-      'Solde insuffisant, rechargez (minimum 100 ¥)';
+      'Solde insuffisant, rechargez (sans minimum ; 300 ¥ ou plus recommandé)';
 
   @override
   String get accountStatusBanned => 'Compte désactivé';

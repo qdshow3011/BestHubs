@@ -112,11 +112,9 @@ class BalanceController extends Controller {
         return $this->success(true);
     }
     public function recharge(Request $request) {
-        // 最低充值后台可调（默认 ¥100，方案 6.2）；档位 100/200/500/1000 亦可自定义
-        $minCents = \App\Services\Billing\PricingService::isBalanceMode()
-            ? (int) \App\Services\Billing\PricingService::get('recharge_min_cents') : 100;
+        // 充值不限额：任意正数金额可充，建议单次 ¥300 以上（recharge_min_cents 仅为建议值）
         $request->validate([
-            'amount' => 'required|integer|min:' . $minCents . '|max:10000000',
+            'amount' => 'required|integer|min:1|max:10000000',
             'method' => 'nullable|integer',
             'channel' => 'nullable|string|max:24',
             'currency' => 'nullable|string|max:8',

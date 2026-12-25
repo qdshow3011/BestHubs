@@ -6,7 +6,8 @@ use App\Models\Knowledge;
 use Illuminate\Database\Seeder;
 
 /**
- * 三本使用手册（客户端 / 个人中心 / 管理后台）写入知识库 v2_knowledge。
+ * 两本用户手册（客户端 / 个人中心）写入知识库 v2_knowledge。
+ * 管理后台手册只存 docs/manuals/admin-manual.md，不进用户知识库。
  * 单一数据源：md 源文件在 server/docs/manuals/，本种子转 HTML 后
  * updateOrCreate 到知识库；个人中心「使用文档」与管理后台
  * 「系统管理 → 知识库管理」读同一张表，改一处两处同步。
@@ -19,11 +20,13 @@ class KnowledgeManualsSeeder extends Seeder
     public const MANUALS = [
         ['sort' => 11, 'title' => '客户端使用手册', 'file' => 'client-manual.md'],
         ['sort' => 12, 'title' => '个人中心使用手册', 'file' => 'personal-center-manual.md'],
-        ['sort' => 13, 'title' => '管理后台使用手册', 'file' => 'admin-manual.md'],
     ];
 
     public function run(): void
     {
+        // 管理后台手册不得出现在用户使用文档中（简繁两版一并清理）。
+        Knowledge::whereIn('title', ['管理后台使用手册', '管理後臺使用手冊'])->delete();
+
         $now = time();
         foreach (self::MANUALS as $manual) {
             $path = base_path('docs/manuals/' . $manual['file']);

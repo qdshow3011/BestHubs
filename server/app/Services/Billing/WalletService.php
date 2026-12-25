@@ -27,13 +27,13 @@ class WalletService
     public const TYPE_ANNUAL_FEE = 'annual_fee';
     public const TYPE_ANNUAL_CONVERSION = 'annual_conversion';
 
-    /** 账单来源文案（方案3第12项：邀请返佣来源明示） */
+    /** 账单来源文案（邀请赠送账户余额来源明示） */
     public const TYPE_LABELS = [
         self::TYPE_RECHARGE => '充值',
         self::TYPE_TRAFFIC => '流量',
         self::TYPE_TOKEN => 'Token 用量',
-        self::TYPE_INVITE_REWARD => '邀请返佣',
-        self::TYPE_INVITE_CLAWBACK => '邀请返佣扣回',
+        self::TYPE_INVITE_REWARD => '邀请赠送账户余额',
+        self::TYPE_INVITE_CLAWBACK => '邀请赠送账户余额扣回',
         self::TYPE_MIGRATION => '存量迁移',
         self::TYPE_ADMIN_ADJUST => '后台调整',
         self::TYPE_REDEEM => '兑换码',

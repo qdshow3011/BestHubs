@@ -54,7 +54,7 @@ class Plan3ServerTest extends TestCase
         PricingService::update(['invite_commission_rate_percent' => 10]);
         // 调比例走调价公告
         $this->assertTrue(Notice::where('kind', 'price_change')
-            ->where('content', 'like', '%邀请返佣比例%')->exists());
+            ->where('content', 'like', '%邀请赠送比例%')->exists());
         $this->recharge($invitee, 10000); // 10% => 1000
         $this->assertSame(1800, (int) $inviter->refresh()->balance);
         $rates = InviteCommission::orderBy('id')->pluck('rate_percent')->map(fn ($r) => (float) $r)->all();
@@ -86,8 +86,8 @@ class Plan3ServerTest extends TestCase
         $this->assertSame(400, (int) $inviter->refresh()->balance);
         $bill = WalletService::bill($inviter->id, 'invite');
         $labels = array_column($bill['logs'], 'type_label');
-        $this->assertContains('邀请返佣', $labels);
-        $this->assertContains('邀请返佣扣回', $labels);
+        $this->assertContains('邀请赠送账户余额', $labels);
+        $this->assertContains('邀请赠送账户余额扣回', $labels);
     }
 
     public function test_invite_fetch_shows_rate_total_and_records(): void

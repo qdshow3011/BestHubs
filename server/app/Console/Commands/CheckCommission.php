@@ -22,7 +22,7 @@ class CheckCommission extends Command
      *
      * @var string
      */
-    protected $description = '返佣服务';
+    protected $description = '邀请赠送账户余额服务';
 
     /**
      * Create a new command instance.

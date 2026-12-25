@@ -43,7 +43,7 @@
       <button class="primary" data-role="load-users">查询用户余额</button>
     </div>
     <div class="table-wrap"><table>
-      <thead><tr><th>ID</th><th>邮箱</th><th>余额</th><th>佣金余额</th><th>手动增减（元，正加负减）</th><th>备注</th><th></th></tr></thead>
+      <thead><tr><th>ID</th><th>邮箱</th><th>余额</th><th>赠送余额</th><th>手动增减（元，正加负减）</th><th>备注</th><th></th></tr></thead>
       <tbody data-role="users"></tbody>
     </table></div>
   </section>

@@ -4134,7 +4134,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get xboardBalance => '余额';
 
   @override
-  String get xboardCommissionBalance => '佣金余额';
+  String get xboardCommissionBalance => '赠送余额';
 
   @override
   String get xboardRecharge => '充值';
@@ -4345,10 +4345,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get xboardInviteInvited => '已邀请';
 
   @override
-  String get xboardInviteCommission => '佣金';
+  String get xboardInviteCommission => '累计赠送账户余额';
 
   @override
-  String get xboardInviteRate => '佣金比例';
+  String get xboardInviteRate => '邀请赠送比例';
 
   @override
   String get xboardInviteCopy => '复制邀请码';
@@ -6075,7 +6075,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get authServerError => '服务器异常，请稍后再试';
 
   @override
-  String get authInsufficientBalance => '余额不足，请充值（最低 100 元）';
+  String get authInsufficientBalance => '余额不足，请充值（充值不限额，建议 ¥300 以上）';
 
   @override
   String get planDiscontinued => '套餐已取消，全部按余额按量扣费';
@@ -6099,7 +6099,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get accountStatusTrial => '免费试用中，充值后可用全部节点与 AI';
 
   @override
-  String get accountStatusInsufficient => '余额不足，请充值（最低 100 元）';
+  String get accountStatusInsufficient => '余额不足，请充值（充值不限额，建议 ¥300 以上）';
 
   @override
   String get accountStatusBanned => '账号已被停用';
@@ -10331,7 +10331,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get xboardBalance => '餘額';
 
   @override
-  String get xboardCommissionBalance => '佣金餘額';
+  String get xboardCommissionBalance => '贈送餘額';
 
   @override
   String get xboardRecharge => '增值';
@@ -10542,10 +10542,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get xboardInviteInvited => '已邀請';
 
   @override
-  String get xboardInviteCommission => '佣金';
+  String get xboardInviteCommission => '累計贈送帳戶餘額';
 
   @override
-  String get xboardInviteRate => '佣金比例';
+  String get xboardInviteRate => '邀請贈送比例';
 
   @override
   String get xboardInviteCopy => '複製邀請碼';
@@ -12272,7 +12272,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get authServerError => '伺服器異常，請稍後再試';
 
   @override
-  String get authInsufficientBalance => '餘額不足，請增值（最低 100 元）';
+  String get authInsufficientBalance => '餘額不足，請增值（增值不限額，建議 ¥300 以上）';
 
   @override
   String get planDiscontinued => '套餐已取消，全部按餘額按量扣費';
@@ -12296,7 +12296,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get accountStatusTrial => '免費試用中，增值後可用全部節點與 AI';
 
   @override
-  String get accountStatusInsufficient => '餘額不足，請增值（最低 100 元）';
+  String get accountStatusInsufficient => '餘額不足，請增值（增值不限額，建議 ¥300 以上）';
 
   @override
   String get accountStatusBanned => '賬戶已被停用';

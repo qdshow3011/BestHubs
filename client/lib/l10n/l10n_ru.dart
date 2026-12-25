@@ -4383,7 +4383,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get xboardBalance => 'Balance';
 
   @override
-  String get xboardCommissionBalance => 'Commission balance';
+  String get xboardCommissionBalance => 'Подарочный баланс';
 
   @override
   String get xboardRecharge => 'Recharge';
@@ -4599,10 +4599,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get xboardInviteInvited => 'Invited';
 
   @override
-  String get xboardInviteCommission => 'Commission';
+  String get xboardInviteCommission => 'Всего подарено';
 
   @override
-  String get xboardInviteRate => 'Commission rate';
+  String get xboardInviteRate => 'Ставка подарка за приглашение';
 
   @override
   String get xboardInviteCopy => 'Copy code';
@@ -6414,7 +6414,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get authInsufficientBalance =>
-      'Недостаточно средств, пополните (минимум 100 ¥)';
+      'Недостаточно средств, пополните (без минимума; рекомендуется от 300 ¥)';
 
   @override
   String get planDiscontinued =>
@@ -6442,7 +6442,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get accountStatusInsufficient =>
-      'Недостаточно средств, пополните (минимум 100 ¥)';
+      'Недостаточно средств, пополните (без минимума; рекомендуется от 300 ¥)';
 
   @override
   String get accountStatusBanned => 'Аккаунт отключён';

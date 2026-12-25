@@ -248,7 +248,7 @@
       + '<button class="chip' + (state.temporary ? ' on' : '') + '" id="pc-temp" title="临时对话不保存、不使用记忆">临时对话</button>'
       + (state.attach ? '<span class="muted">已附图片 <button class="chip" id="pc-attach-clear">移除</button></span>' : '')
       + '<button class="send" id="pc-send" aria-label="发送"' + (locked || state.sending ? ' disabled' : '') + '>↑</button>'
-      + '</div></div><div class="hint">AI最佳模型试用 · 切换模型不丢上下文 · 消耗计入同一账号额度，价格以系统实际显示为准</div></div>';
+      + '</div></div><div class="hint">AI最佳模型试用 · 切换模型不丢上下文 · 消耗计入本账号余额，价格以系统实际显示为准</div></div>';
   }
   /* ---------- 对话视图与发送（流式） ---------- */
   function chatHtml() {
@@ -357,7 +357,7 @@
   function setView(html) { var v = document.getElementById('pc-view'); if (v) v.innerHTML = html; }
 
   function viewBalance() {
-    setView(loadingPanel('余额与充值', '余额、充值与 AI 额度同一账号；充值到账后自动刷新。'));
+    setView(loadingPanel('余额与充值', 'BestHubs 账号与余额独立；充值到账后自动刷新。'));
     Promise.all([
       api('/api/v1/user/balance/info?page=1&per_page=10').then(dataOf),
       api('/api/v1/user/balance/payment-methods').then(dataOf).catch(function () { return []; })
@@ -370,7 +370,7 @@
       state.balance = info;
       var ov = state.overview || {};
       var amounts = [100, 200, 500, 1000];
-      setView(panelShell('余额与充值', '余额充值制，按量扣费：VPN 每 GB 流量只需人民币 0.35 元（约港币 ' + hkdPerGb + ' 元）×节点倍率，AI Token 按量扣余额；最低充值 100 元，港币/美元经境外通道结算入账。',
+      setView(panelShell('余额与充值', '余额充值制，按量扣费：VPN 每 GB 流量只需人民币 0.35 元（约港币 ' + hkdPerGb + ' 元）×节点倍率，AI Token 按量扣余额；充值不限额，任意金额可充，建议单次 ¥300 以上；满 ¥600 赠 1%、满 ¥900 赠 2% 赠送账户余额。',
         '<div class="cards">'
         + '<div class="card"><div class="muted">当前余额</div><div class="big">' + yuan(info.balance) + '</div>'
         + '<div class="muted">累计充值 ' + yuan(info.stats && info.stats.total_recharge) + ' · 累计消费 ' + yuan(info.stats && info.stats.total_spend) + '</div></div>'
@@ -378,7 +378,7 @@
         + '<div class="muted">' + (aiLocked() ? esc(lockReason()) : '对话与虚拟密钥共用同一额度池') + '</div></div></div>'
         + '<div class="card"><h3>充值</h3><div class="row" id="pc-amounts">'
         + amounts.map(function (a) { return '<button class="chip' + (a === 100 ? ' on' : '') + '" data-amount="' + a + '">¥' + a + '</button>'; }).join('')
-        + '</div><div class="field"><label>自定义金额（元，最低 100 元）</label><input id="pc-amount" type="number" min="100" step="1" value="100"></div>'
+        + '</div><div class="field"><label>自定义金额（元，不限额，建议 ¥300 以上）</label><input id="pc-amount" type="number" min="1" step="1" value="300"></div>'
         + '<div class="field"><label>支付方式</label><select id="pc-method">'
         + channels.map(function (c) { return c.currencies.map(function (cur) { return '<option value="channel:' + esc(c.code) + ':' + esc(cur) + '">' + esc(c.name) + '（' + esc(cur) + (c.live ? '' : '，测试模式未实付') + '）</option>'; }).join(''); }).join('')
         + methods.map(function (m) { return '<option value="' + esc(m.id) + '">' + esc(m.name) + '</option>'; }).join('')
@@ -399,7 +399,7 @@
       document.getElementById('pc-recharge').onclick = function () {
         var cents = Math.round(Number(amountInput.value) * 100);
         var method = document.getElementById('pc-method').value;
-        if (!cents || cents < 10000) { toast('最低充值 100 元'); return; }
+        if (!cents || cents < 100) { toast('请输入充值金额（不限额，建议 ¥300 以上）'); return; }
         if (!method) { toast('暂无可用支付方式'); return; }
         var btn = this; btn.disabled = true;
         var payload = { amount: cents };
@@ -444,7 +444,7 @@
   function viewBills(tab) {
     tab = tab || state._billTab || 'balance'; state._billTab = tab;
     var tabs = [['balance', '余额流水'], ['recharge', '充值订单'], ['ai', 'AI消费'], ['traffic', 'VPN流量']];
-    setView(panelShell('统一账单', '流量、Token、充值同一账号账单，按类型查看。',
+    setView(panelShell('统一账单', '余额流水、充值订单与 VPN 流量明细，按类型查看。',
       '<div class="tabs">' + tabs.map(function (t) { return '<button class="chip' + (tab === t[0] ? ' on' : '') + '" data-bill-tab="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>'
       + '<div class="card" id="pc-bill-body"><span class="muted">加载中…</span></div>'));
     document.querySelectorAll('[data-bill-tab]').forEach(function (b) { b.onclick = function () { viewBills(b.getAttribute('data-bill-tab')); }; });
@@ -552,19 +552,19 @@
       var total = d.total_commission_cents != null ? d.total_commission_cents : 0;
       var code = d.invite_code || '';
       var link = d.invite_link || (location.origin + '/register?invite_code=' + encodeURIComponent(code));
-      setView(panelShell('邀请好友', '好友通过邀请链接注册后，每笔充值到账按 ' + rate + '% 给你返佣入余额，不设上限；比例以当前显示为准。',
-        '<div class="cards"><div class="card"><div class="muted">当前返佣比例</div><div class="big">' + esc(rate) + '%</div><div class="muted">被邀请人每笔充值返佣</div></div>'
-        + '<div class="card"><div class="muted">累计返佣</div><div class="big">' + yuan(total) + '</div><div class="muted">已邀请注册 ' + (stat[0] || 0) + ' 人</div></div></div>'
+      setView(panelShell('邀请好友', '好友通过邀请链接注册后，每笔充值到账按 ' + rate + '% 给你赠送账户余额，不设上限；比例以当前显示为准。',
+        '<div class="cards"><div class="card"><div class="muted">当前赠送比例</div><div class="big">' + esc(rate) + '%</div><div class="muted">被邀请人每笔充值赠送</div></div>'
+        + '<div class="card"><div class="muted">累计赠送账户余额</div><div class="big">' + yuan(total) + '</div><div class="muted">已邀请注册 ' + (stat[0] || 0) + ' 人</div></div></div>'
         + '<div class="card"><h3>我的邀请码与链接</h3>'
         + '<div class="row" style="margin-bottom:10px"><code class="grow">' + esc(code) + '</code>'
         + '<button class="btn" data-copy="' + esc(code) + '">复制邀请码</button>'
         + '<button class="btn primary" data-copy="' + esc(link) + '">复制邀请链接</button></div></div>'
-        + '<div class="card"><h3>返佣记录</h3>'
-        + (records.length ? '<div class="tblwrap"><table><thead><tr><th>时间</th><th>被邀请人</th><th>充值金额</th><th>比例</th><th>返佣金额</th><th>状态</th></tr></thead><tbody>'
+        + '<div class="card"><h3>赠送记录</h3>'
+        + (records.length ? '<div class="tblwrap"><table><thead><tr><th>时间</th><th>被邀请人</th><th>充值金额</th><th>比例</th><th>赠送金额</th><th>状态</th></tr></thead><tbody>'
           + records.map(function (r) {
-            var st = { paid: '已入账', clawed_back: '已扣回', rejected: '不返佣', frozen: '已冻结' }[r.status] || r.status || '-';
+            var st = { paid: '已入账', clawed_back: '已扣回', rejected: '不发放赠送', frozen: '已冻结' }[r.status] || r.status || '-';
             return '<tr><td>' + fmtTime(r.paid_at || r.created_at) + '</td><td>' + esc(r.invitee_email || '-') + '</td><td>' + yuan(r.recharge_cents) + '</td><td>' + esc(r.rate_percent) + '%</td><td>' + yuan(r.commission_cents != null ? r.commission_cents : r.reward_cents) + '</td><td>' + esc(st) + (r.reason ? '（' + esc(r.reason) + '）' : '') + '</td></tr>';
-          }).join('') + '</tbody></table></div>' : '<div class="muted">暂无返佣记录</div>') + '</div>'));
+          }).join('') + '</tbody></table></div>' : '<div class="muted">暂无赠送记录</div>') + '</div>'));
       bindPanelCommon();
       document.querySelectorAll('[data-copy]').forEach(function (b) { b.onclick = function () { copyText(b.getAttribute('data-copy')); }; });
     }).catch(function (e) { setView(panelShell('邀请好友', '', errCard(e))); });
@@ -753,7 +753,7 @@
     root.innerHTML = '<div class="auth"><div class="auth-card">'
       + '<a class="logo" href="/">Best<span>Hubs</span></a>'
       + '<h1>' + (mode === 'register' ? '注册 BestHubs' : '登录 BestHubs') + '</h1>'
-      + '<p class="muted">AI最佳模型试用与 VPN 同一账号。' + (mode === 'register' ? '注册后自动开通试用（试用期仅 VPN，充值后开通 AI）。' : '') + '</p>'
+      + '<p class="muted">BestHubs 纯 VPN，账号与余额独立。' + (mode === 'register' ? '注册后自动开通 10GB / 7 天免费试用。' : '') + '</p>'
       + '<div class="field"><label>邮箱</label><input id="auth-email" type="email" autocomplete="email" placeholder="you@example.com"></div>'
       + '<div class="field"><label>密码（至少 8 位）</label><input id="auth-pw" type="password" autocomplete="' + (mode === 'register' ? 'new-password' : 'current-password') + '"></div>'
       + (mode === 'register' ? '<div class="field"><label>邀请码（可选）</label><input id="auth-invite" value="' + esc(invite) + '" placeholder="通过邀请链接打开会自动填入"></div>' : '')

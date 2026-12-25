@@ -73,7 +73,7 @@ class UserService
             'message' => match ($status) {
                 'active' => '余额充足，按量扣费中。',
                 'trial' => '免费试用中，充值后可用全部节点与 AI。',
-                'insufficient_balance' => '余额不足，请充值（最低 100 元）后继续使用。',
+                'insufficient_balance' => '余额不足，请充值（充值不限额，建议 ¥300 以上）后继续使用。',
                 default => '账号已被停用，请联系客服。',
             },
         ];

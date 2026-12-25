@@ -47,8 +47,9 @@ void main() {
     expect(shownPageLabelOf(PageLabel.config, items), PageLabel.mine);
   });
 
-  test('shared account and connection exclusion notes remain', () {
-    expect(sharedAccountNote, contains('设备上限按账号计算'));
+  test('independent account and connection exclusion notes remain', () {
+    expect(sharedAccountNote, contains('账号与余额独立'));
+    expect(sharedAccountNote, contains('不共享'));
     expect(connectionExclusionNote, contains('只能运行一个 VPN'));
   });
 

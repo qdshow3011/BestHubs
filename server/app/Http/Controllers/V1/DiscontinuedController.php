@@ -14,6 +14,6 @@ class DiscontinuedController extends Controller
 {
     public function plan(Request $request)
     {
-        return $this->fail([410, '套餐与商店已取消，全部按余额按量扣费：VPN ¥0.35/GB 起，Token 按模型单价。登录即拥有全部节点，余额不足请充值（最低 100 元）。', 'plan_discontinued']);
+        return $this->fail([410, '套餐与商店已取消，全部按余额按量扣费：VPN ¥0.35/GB 起。登录即拥有全部节点，余额不足请充值（充值不限额，建议 ¥300 以上）。', 'plan_discontinued']);
     }
 }

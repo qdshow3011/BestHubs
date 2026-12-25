@@ -413,7 +413,7 @@ class UserController extends Controller
             fputcsv($output, [
                 '邮箱',
                 '余额',
-                '推广佣金',
+                '赠送余额',
                 '总流量',
                 '剩余流量',
                 '套餐到期时间',

@@ -101,7 +101,7 @@ class Plugin extends AbstractPlugin
     }
 
     $TGmessage .= "💰 余额: `{$money}元`\n";
-    $TGmessage .= "💸 佣金: `{$affmoney}元`\n";
+    $TGmessage .= "💸 赠送余额: `{$affmoney}元`\n";
     $TGmessage .= "━━━━━━━━━━━━━━━━━━━━\n";
     $TGmessage .= "📝 *主题*: `" . Helper::escapeMarkdown($ticket->subject) . "`\n";
     $TGmessage .= "💬 *内容*: `" . Helper::escapeMarkdown($message->message) . "`";

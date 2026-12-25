@@ -1282,7 +1282,7 @@
       +'<button class="bh-btn" data-ai-chat-send style="min-width:96px">发送</button></div>'
       +'<div data-ai-noent></div></div>'
       +'<div class="bh-card" style="margin-top:16px"><h3 class="bh-card-title">应用助手与记忆（与客户端同步）</h3>'
-      +'<p class="bh-label">助手：预设与自建助手与客户端共用同一账号数据；对话时在上方选择助手即可应用其系统提示与默认参数。</p>'
+      +'<p class="bh-label">助手：预设与自建助手为本账号数据；对话时在上方选择助手即可应用其系统提示与默认参数。</p>'
       +'<div data-ai-assistants style="display:flex;flex-direction:column;gap:8px;margin:12px 0"></div>'
       +'<div style="display:flex;gap:8px;flex-wrap:wrap"><input class="bh-input" data-ai-asst-name placeholder="新助手名称" style="width:auto;min-width:160px">'
       +'<input class="bh-input" data-ai-asst-desc placeholder="一句话说明" style="width:auto;min-width:200px;flex:1"></div>'

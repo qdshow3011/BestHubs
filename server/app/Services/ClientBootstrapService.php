@@ -65,7 +65,7 @@ class ClientBootstrapService
         return match ($status) {
             'active' => '余额充足，按量扣费中。',
             'trial' => '免费试用中，充值后可用全部节点与 AI。',
-            'insufficient_balance' => '余额不足，请充值（最低 100 元）后继续使用。',
+            'insufficient_balance' => '余额不足，请充值（充值不限额，建议 ¥300 以上）后继续使用。',
             // 旧状态文案保留兼容（余额制下 build() 不再产生这三种状态）
             'expired' => '订阅已过期，续费后可继续使用。',
             'traffic_exhausted' => '本周期流量已用完，等待重置或购买流量后可继续使用。',

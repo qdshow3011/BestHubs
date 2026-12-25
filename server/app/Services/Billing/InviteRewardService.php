@@ -139,7 +139,7 @@ class InviteRewardService
             InviteCommission::create($base + ['status' => $status, 'reason' => $reason]);
         };
         if ($inviterId === (int) $invitee->id) {
-            $reject(InviteCommission::STATUS_REJECTED, '自邀（本人），不返佣');
+            $reject(InviteCommission::STATUS_REJECTED, '自邀（本人），不发放赠送');
             return;
         }
         $inviter = User::find($inviterId);
@@ -149,15 +149,15 @@ class InviteRewardService
         }
         if (!empty($invitee->register_device_id) && !empty($inviter->register_device_id)
             && $invitee->register_device_id === $inviter->register_device_id) {
-            $reject(InviteCommission::STATUS_REJECTED, '自邀（同设备），不返佣');
+            $reject(InviteCommission::STATUS_REJECTED, '自邀（同设备），不发放赠送');
             return;
         }
         if (!empty($inviter->invite_reward_frozen)) {
-            $reject(InviteCommission::STATUS_FROZEN, '邀请人返佣资格已被冻结');
+            $reject(InviteCommission::STATUS_FROZEN, '邀请人赠送资格已被冻结');
             return;
         }
         if ($commission <= 0) {
-            $reject(InviteCommission::STATUS_REJECTED, '返佣比例为 0 或金额不足一分，不返佣');
+            $reject(InviteCommission::STATUS_REJECTED, '赠送比例为 0 或金额不足一分，不发放赠送');
             return;
         }
         DB::transaction(function () use ($base, $inviter, $invitee, $tradeNo, $amount, $sourceType, $sourceLabel, $rate, $commission) {
@@ -167,10 +167,10 @@ class InviteRewardService
             ]);
             WalletService::apply((int) $inviter->id, $commission, WalletService::TYPE_INVITE_REWARD,
                 'invite_commission:' . $tradeNo,
-                '邀请返佣（被邀请人' . $sourceLabel . ' ¥' . number_format($amount / 100, 2) . ' × ' . rtrim(rtrim(number_format($rate, 2), '0'), '.') . '%）',
+                '邀请赠送账户余额（被邀请人' . $sourceLabel . ' ¥' . number_format($amount / 100, 2) . ' × ' . rtrim(rtrim(number_format($rate, 2), '0'), '.') . '%）',
                 ['invitee_id' => (int) $invitee->id, 'recharge_trade_no' => $tradeNo,
                  'recharge_cents' => $amount, 'rate_percent' => $rate,
-                 'commission_id' => (int) $record->id, 'source' => '邀请返佣']);
+                 'commission_id' => (int) $record->id, 'source' => '邀请赠送账户余额']);
         });
         Log::info('invite commission paid', ['inviter_id' => $inviterId, 'invitee_id' => $invitee->id,
             'source_type' => $sourceType, 'recharge_cents' => $amount, 'commission_cents' => $commission]);
@@ -209,9 +209,9 @@ class InviteRewardService
                     $record->save();
                     WalletService::apply((int) $record->inviter_id, -$claw,
                         WalletService::TYPE_INVITE_CLAWBACK, 'invite_commission:' . $record->recharge_trade_no,
-                        '邀请返佣扣回（' . $reason . '）',
+                        '邀请赠送账户余额扣回（' . $reason . '）',
                         ['invitee_id' => (int) $record->invitee_id, 'recharge_trade_no' => $record->recharge_trade_no,
-                         'commission_id' => (int) $record->id, 'source' => '邀请返佣']);
+                         'commission_id' => (int) $record->id, 'source' => '邀请赠送账户余额']);
                 });
                 $done = true;
             }
@@ -230,7 +230,7 @@ class InviteRewardService
                     $legacy->save();
                     WalletService::apply((int) $legacy->inviter_id, -(int) $legacy->reward_cents,
                         WalletService::TYPE_INVITE_CLAWBACK, 'invite:' . $legacy->invitee_id,
-                        '邀请奖励扣回（' . $reason . '）', ['invitee_id' => (int) $legacy->invitee_id, 'source' => '邀请返佣']);
+                        '邀请奖励扣回（' . $reason . '）', ['invitee_id' => (int) $legacy->invitee_id, 'source' => '邀请赠送账户余额']);
                 });
                 $done = true;
             }

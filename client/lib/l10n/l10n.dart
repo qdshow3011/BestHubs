@@ -7714,7 +7714,7 @@ abstract class AppLocalizations {
   /// No description provided for @xboardCommissionBalance.
   ///
   /// In en, this message translates to:
-  /// **'Commission balance'**
+  /// **'Gift balance'**
   String get xboardCommissionBalance;
 
   /// No description provided for @xboardRecharge.
@@ -8134,13 +8134,13 @@ abstract class AppLocalizations {
   /// No description provided for @xboardInviteCommission.
   ///
   /// In en, this message translates to:
-  /// **'Commission'**
+  /// **'Total gift balance'**
   String get xboardInviteCommission;
 
   /// No description provided for @xboardInviteRate.
   ///
   /// In en, this message translates to:
-  /// **'Commission rate'**
+  /// **'Invite gift rate'**
   String get xboardInviteRate;
 
   /// No description provided for @xboardInviteCopy.
@@ -11451,7 +11451,7 @@ abstract class AppLocalizations {
   /// No description provided for @authInsufficientBalance.
   ///
   /// In en, this message translates to:
-  /// **'Insufficient balance, please recharge (minimum ¥100)'**
+  /// **'Insufficient balance, please recharge (no minimum; ¥300+ recommended)'**
   String get authInsufficientBalance;
 
   /// No description provided for @planDiscontinued.
@@ -11499,7 +11499,7 @@ abstract class AppLocalizations {
   /// No description provided for @accountStatusInsufficient.
   ///
   /// In en, this message translates to:
-  /// **'Insufficient balance, please recharge (minimum ¥100)'**
+  /// **'Insufficient balance, please recharge (no minimum; ¥300+ recommended)'**
   String get accountStatusInsufficient;
 
   /// No description provided for @accountStatusBanned.

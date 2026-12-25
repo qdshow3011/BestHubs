@@ -4,7 +4,7 @@
 > 新包名 `com.getbesthubs.vpn`（隧道 `com.getbesthubs.vpn.PacketTunnel`，
 > App Group `group.com.getbesthubs.vpn`），菜单只有「连接 / 我的」，无 AI 入口。
 > 现 App 改名 OpenHubs 后保留原包名与 App Store Connect 记录，两线隔离。
-> 同一账号、同一余额、同一权限组与节点双端共享，设备上限按账号计；
+> BestHubs 已全分离：独立账号、独立余额、独立后台，与 OpenHubs 无关联，设备上限按账号计；
 > 同一时刻系统只能运行一个 VPN，启动本 App 连接会接管并断开 OpenHubs 的连接。
 >
 > **Apple 后台卡点（CI 做不了、须人工在门户完成）**：App Store Connect API
