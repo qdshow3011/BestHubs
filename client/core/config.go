@@ -179,11 +179,33 @@ func guardGeoRulesMode(raw *config.RawConfig, enabled bool) {
 	// for that first run; the app prefetches the file before the
 	// tunnel starts, which makes this the rare path.
 	if convertedCnDirect && !ruleSetCached("geosite", "cn") {
+		fallback := []string{
+			"DOMAIN-SUFFIX,cn,DIRECT",
+			"DOMAIN-SUFFIX,qq.com,DIRECT",
+			"DOMAIN-SUFFIX,weixin.com,DIRECT",
+			"DOMAIN-SUFFIX,wechat.com,DIRECT",
+			"DOMAIN-SUFFIX,baidu.com,DIRECT",
+			"DOMAIN-SUFFIX,taobao.com,DIRECT",
+			"DOMAIN-SUFFIX,tmall.com,DIRECT",
+			"DOMAIN-SUFFIX,jd.com,DIRECT",
+			"DOMAIN-SUFFIX,bilibili.com,DIRECT",
+			"DOMAIN-SUFFIX,douyin.com,DIRECT",
+			"DOMAIN-SUFFIX,alipay.com,DIRECT",
+			"DOMAIN-SUFFIX,163.com,DIRECT",
+			"DOMAIN-SUFFIX,zhihu.com,DIRECT",
+			"DOMAIN-SUFFIX,meituan.com,DIRECT",
+			"DOMAIN-SUFFIX,pinduoduo.com,DIRECT",
+			"DOMAIN-SUFFIX,xiaomi.com,DIRECT",
+			"DOMAIN-SUFFIX,huawei.com,DIRECT",
+			"DOMAIN-SUFFIX,amap.com,DIRECT",
+			"DOMAIN-SUFFIX,ctrip.com,DIRECT",
+			"DOMAIN-SUFFIX,iqiyi.com,DIRECT",
+		}
 		for i, rule := range raw.Rule {
 			if strings.HasPrefix(strings.ToUpper(strings.TrimSpace(rule)), "MATCH") {
-				raw.Rule = append(raw.Rule, "")
-				copy(raw.Rule[i+1:], raw.Rule[i:])
-				raw.Rule[i] = "DOMAIN-SUFFIX,cn,DIRECT"
+				raw.Rule = append(raw.Rule, fallback...)
+				copy(raw.Rule[i+len(fallback):], raw.Rule[i:])
+				copy(raw.Rule[i:], fallback)
 				break
 			}
 		}
@@ -426,6 +448,9 @@ func patchTun(target *LC.Tun, params *tunSchema) {
 	}
 	if params.Stack != nil {
 		target.Stack = *params.Stack
+	}
+	if params.MTU != nil && *params.MTU > 0 {
+		target.MTU = uint32(*params.MTU)
 	}
 }
 

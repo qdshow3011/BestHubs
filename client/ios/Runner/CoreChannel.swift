@@ -202,6 +202,10 @@ final class CoreChannel: NSObject {
             proto.serverAddress = "shtong"
         }
         manager.protocolConfiguration = proto
+        // On-demand would revive the tunnel after an explicit stop,
+        // behind a disconnected UI; never let a saved rule do that.
+        manager.isOnDemandEnabled = false
+        manager.onDemandRules = nil
         if (manager.localizedDescription ?? "").isEmpty {
             manager.localizedDescription = "BestHubs"
         }
@@ -551,13 +555,57 @@ final class CoreChannel: NSObject {
     private func stop(result: @escaping FlutterResult) {
         expectedStop = true
         endPolling()
-        guard let manager = manager else {
-            result(true)
-            return
-        }
-        manager.connection.stopVPNTunnel()
-        waitForStatus([.disconnected, .invalid], timeout: 15) { reached in
-            result(reached)
+        // A nil manager only means this app run never loaded the
+        // configuration; the tunnel can still be up from a previous
+        // run. Load every configuration for our provider and stop
+        // them all instead of reporting a stop that never happened.
+        NETunnelProviderManager.loadAllFromPreferences { [weak self] managers, _ in
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                let ours = (managers ?? []).filter { candidate in
+                    let proto = candidate.protocolConfiguration
+                        as? NETunnelProviderProtocol
+                    return proto?.providerBundleIdentifier
+                        == CoreChannel.providerBundleIdentifier
+                }
+                if ours.isEmpty {
+                    if let manager = self.manager {
+                        manager.connection.stopVPNTunnel()
+                        self.waitForStatus(
+                            [.disconnected, .invalid],
+                            timeout: 15
+                        ) { reached in result(reached) }
+                    } else {
+                        result(true)
+                    }
+                    return
+                }
+                for candidate in ours {
+                    candidate.isOnDemandEnabled = false
+                    candidate.onDemandRules = nil
+                    candidate.connection.stopVPNTunnel()
+                }
+                if let first = ours.first {
+                    self.adopt(first)
+                }
+                let deadline = Date().addingTimeInterval(15)
+                func check() {
+                    let settled = ours.allSatisfy {
+                        $0.connection.status == .disconnected
+                            || $0.connection.status == .invalid
+                    }
+                    if settled {
+                        result(true)
+                    } else if Date() >= deadline {
+                        result(false)
+                    } else {
+                        DispatchQueue.main.asyncAfter(
+                            deadline: .now() + 0.25
+                        ) { check() }
+                    }
+                }
+                check()
+            }
         }
     }
 

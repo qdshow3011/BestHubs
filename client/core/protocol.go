@@ -180,6 +180,7 @@ type tunSchema struct {
 	Enable    bool               `yaml:"enable" json:"enable"`
 	Device    *string            `yaml:"device" json:"device"`
 	Stack     *constant.TUNStack `yaml:"stack" json:"stack"`
+	MTU       *int               `yaml:"mtu" json:"mtu"`
 	AutoRoute *bool              `yaml:"auto-route" json:"auto-route"`
 }
 

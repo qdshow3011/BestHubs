@@ -174,6 +174,14 @@ class CoreIOS extends CoreHandlerInterface {
       await _serviceChannel.invokeMethod<bool>('stop');
       return _superseded(revision);
     }
+    final nativeStatus = await _nativeStatus();
+    if (nativeStatus == 'disconnected' || nativeStatus == 'invalid') {
+      _wantsSession = false;
+      _initForwarded = false;
+      throw StateError(
+        'iOS VPN tunnel reported started but native status is $nativeStatus',
+      );
+    }
     _connectedCompleter.complete(true);
     return CoreLifecycleResult(
       revision: revision,
@@ -196,8 +204,23 @@ class CoreIOS extends CoreHandlerInterface {
     return _enqueue(_stop);
   }
 
+  Future<String?> _nativeStatus() async {
+    try {
+      return await _serviceChannel.invokeMethod<String>('status');
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<CoreLifecycleResult> _stop(int revision) async {
-    if (!_connectedCompleter.isCompleted) {
+    // Session belief never gates the stop: a tunnel adopted from a
+    // previous app run (or revived by on-demand) is up while this
+    // session never started, and coalescing here left it running
+    // behind a disconnected UI. Only a native disconnected/invalid
+    // reading with no live session coalesces.
+    final before = await _nativeStatus();
+    if (!_connectedCompleter.isCompleted &&
+        (before == 'disconnected' || before == 'invalid')) {
       return CoreLifecycleResult(
         revision: revision,
         outcome: CoreLifecycleOutcome.coalesced,
@@ -207,8 +230,15 @@ class CoreIOS extends CoreHandlerInterface {
     _initForwarded = false;
     _expectedStop = true;
     final stopped = await _serviceChannel.invokeMethod<bool>('stop') ?? true;
-    if (!stopped) {
-      throw StateError('iOS VPN tunnel did not stop');
+    final after = await _nativeStatus();
+    if (!stopped ||
+        after == 'connected' ||
+        after == 'connecting' ||
+        after == 'reasserting' ||
+        after == 'disconnecting') {
+      throw StateError(
+        'iOS VPN tunnel did not stop (native status ${after ?? 'unknown'})',
+      );
     }
     return CoreLifecycleResult(
       revision: revision,
@@ -292,11 +322,16 @@ class CoreIOS extends CoreHandlerInterface {
   /// persisted params, as Android's service stop does.
   @override
   Future<void> stopListener() async {
-    await _ignoreUnanswered(super.stopListener);
-    await _ignoreUnanswered(() => _setCapture(false));
-    if (_connectedCompleter.isCompleted || _wantsSession) {
-      await stop();
-    }
+    // The system tunnel stop never waits on the core answering: a
+    // hung listener/capture call gets a short timeout, then the
+    // service stop goes out unconditionally.
+    await _ignoreUnanswered(
+      () => super.stopListener().timeout(const Duration(seconds: 2)),
+    );
+    await _ignoreUnanswered(
+      () => _setCapture(false).timeout(const Duration(seconds: 2)),
+    );
+    await stop();
   }
 
   Future<void> _setCapture(bool enabled) async {
@@ -323,7 +358,7 @@ class CoreIOS extends CoreHandlerInterface {
     try {
       await command();
     } catch (error) {
-      if (!isUnansweredCoreError(error)) {
+      if (error is! TimeoutException && !isUnansweredCoreError(error)) {
         rethrow;
       }
     }
@@ -704,30 +739,41 @@ class CoreIOS extends CoreHandlerInterface {
         if (fresh) {
           continue;
         }
-        final client = HttpClient()
-          ..connectionTimeout = const Duration(seconds: 8)
-          ..findProxy = (_) => 'DIRECT';
-        try {
-          final request = await client.getUrl(
-            Uri.parse('https://aaa.getbesthubs.com/ruleset/geo/$kind/cn.mrs'),
-          );
-          final response = await request.close().timeout(
-            const Duration(seconds: 15),
-          );
-          if (response.statusCode != HttpStatus.ok) {
-            continue;
+        // Without the cached .mrs the CN rule-set matches nothing
+        // and domestic traffic falls to the proxy, so retry hard
+        // before giving up to the suffix fallback.
+        for (var attempt = 0; attempt < 3; attempt++) {
+          final client = HttpClient()
+            ..connectionTimeout = const Duration(seconds: 8)
+            ..findProxy = (_) => 'DIRECT';
+          try {
+            final request = await client.getUrl(
+              Uri.parse('https://aaa.getbesthubs.com/ruleset/geo/$kind/cn.mrs'),
+            );
+            final response = await request.close().timeout(
+              const Duration(seconds: 15),
+            );
+            if (response.statusCode != HttpStatus.ok) {
+              continue;
+            }
+            final bytes = await response.fold<List<int>>(
+              [],
+              (all, chunk) => all..addAll(chunk),
+            );
+            if (bytes.length < 4) {
+              continue;
+            }
+            await file.parent.create(recursive: true);
+            await file.writeAsBytes(bytes, flush: true);
+            break;
+          } catch (_) {
+            if (attempt == 2) {
+              rethrow;
+            }
+            await Future<void>.delayed(Duration(seconds: attempt + 1));
+          } finally {
+            client.close(force: true);
           }
-          final bytes = await response.fold<List<int>>(
-            [],
-            (all, chunk) => all..addAll(chunk),
-          );
-          if (bytes.length < 4) {
-            continue;
-          }
-          await file.parent.create(recursive: true);
-          await file.writeAsBytes(bytes, flush: true);
-        } finally {
-          client.close(force: true);
         }
       } catch (error) {
         commonPrint.log(

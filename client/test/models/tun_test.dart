@@ -40,7 +40,7 @@ void main() {
     expect(Tun.fromJson({'mtu': 1500}).mtu, 1500);
   });
 
-  test('the desktop TUN takes only its switch, device and stack, routed', () {
+  test('the desktop TUN takes switch, device, stack and mtu, routed', () {
     const tun = Tun(
       enable: true,
       stack: TunStack.gvisor,
@@ -52,6 +52,7 @@ void main() {
       'enable': true,
       'device': tun.device,
       'stack': 'gvisor',
+      'mtu': 1400,
       'auto-route': true,
     });
   });

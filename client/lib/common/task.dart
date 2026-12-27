@@ -200,7 +200,12 @@ Map<String, dynamic> normalizeDnsForTun(Map<String, dynamic> dns) {
       (dns['fallback'] is List && (dns['fallback'] as List).isNotEmpty) ||
       (dns['nameserver-policy'] is Map &&
           (dns['nameserver-policy'] as Map).isNotEmpty);
-  if (!hasForeignResolver) return dns;
+  if (!hasForeignResolver) {
+    // Even a domestic-only resolver set must follow the rules, or
+    // nameserver queries themselves can be routed into the tunnel
+    // and stall every app behind DNS timeouts.
+    return {...dns, if (dns['respect-rules'] == null) 'respect-rules': true};
+  }
   return {
     ...dns,
     if (dns['respect-rules'] == null) 'respect-rules': true,
@@ -369,8 +374,9 @@ Future<RealProfile> _makeRealProfileTask(MakeRealProfileState data) async {
   if (rawConfig['sniffer']?['sniff'] != null) {
     for (final value in (rawConfig['sniffer']?['sniff'] as Map).values) {
       if (value['ports'] != null && value['ports'] is List) {
-        value['ports'] =
-            value['ports']?.map((item) => item.toString()).toList() ?? [];
+        value['ports'] = (value['ports'] as List)
+            .map((item) => item.toString())
+            .toList();
       }
     }
   }
@@ -519,9 +525,10 @@ Future<RealProfile> _makeRealProfileTask(MakeRealProfileState data) async {
   rawConfig['rules'] = withPanelDirectRules([
     ...mitmRules,
     // Nodes claim UDP whether or not the upstream relays it, so
-    // QUIC hangs until apps fall back to TCP; refuse it up front.
+    // proxied QUIC hangs until apps fall back to TCP; refuse it up
+    // front. Domestic QUIC goes direct and must not be refused.
     if (!rules.any((rule) => rule.contains('DST-PORT,443')))
-      'AND,((NETWORK,UDP),(DST-PORT,443)),REJECT',
+      'AND,((NETWORK,UDP),(DST-PORT,443),(NOT,((GEOSITE,CN)))),REJECT',
     ...rules,
   ], panelHost: data.panelHost);
   final yaml = await _encodeYaml(Map<String, dynamic>.from(rawConfig));

@@ -45,7 +45,9 @@ const defaultGeoXUrl = {
 
 const defaultMixedPort = 7890;
 const defaultKeepAliveInterval = 30;
-const defaultTunMtu = 9000;
+// 1280 on every platform, matching the iOS tunnel: larger MTUs
+// black-hole encapsulated traffic on paths that drop fragments.
+const defaultTunMtu = 1280;
 const minTunMtu = 1280;
 const maxTunMtu = 65535;
 const defaultCongestionController = 'cubic';
@@ -1184,8 +1186,11 @@ int _mixedPortFromJson(Object? value) => switch (value) {
   _ => defaultMixedPort,
 };
 
-int _mtuFromJson(int value) =>
-    value > 0 ? value.clamp(minTunMtu, maxTunMtu) : defaultTunMtu;
+int _mtuFromJson(int value) => value == 9000
+    ? defaultTunMtu
+    : value > 0
+    ? value.clamp(minTunMtu, maxTunMtu)
+    : defaultTunMtu;
 
 String _congestionControllerFromJson(String value) =>
     value.isEmpty ? defaultCongestionController : value;
@@ -1210,6 +1215,7 @@ extension TunExt on Tun {
     final json = toJson();
     return {
       for (final key in const ['enable', 'device', 'stack']) key: json[key],
+      'mtu': mtu,
       'auto-route': true,
     };
   }

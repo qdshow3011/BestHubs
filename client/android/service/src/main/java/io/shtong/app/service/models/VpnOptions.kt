@@ -28,7 +28,7 @@ data class VpnOptions(
     val congestionController: String? = null,
 )
 
-private const val DEFAULT_TUN_MTU = 9000
+private const val DEFAULT_TUN_MTU = 1280
 
 // establish() rejects an MTU above 65535, and below 1280 the kernel drops the
 // IPv6 address.
@@ -37,7 +37,8 @@ private val TUN_MTU_RANGE = 1280..65535
 private val gson = Gson()
 
 val VpnOptions.tunMtu: Int
-    get() = if (mtu > 0) mtu.coerceIn(TUN_MTU_RANGE) else DEFAULT_TUN_MTU
+    // 9000 was the pre-0.2.22 default persisted in shared state.
+    get() = if (mtu > 0 && mtu != 9000) mtu.coerceIn(TUN_MTU_RANGE) else DEFAULT_TUN_MTU
 
 val VpnOptions.tunOptions: String
     get() = gson.toJson(

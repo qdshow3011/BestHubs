@@ -109,7 +109,8 @@ proxy-groups:
 
 rules:
   # QUIC over nodes without real UDP relay hangs; force TCP.
-  - AND,((NETWORK,UDP),(DST-PORT,443)),REJECT
+  # Domestic QUIC goes direct and must not be refused.
+  - AND,((NETWORK,UDP),(DST-PORT,443),(NOT,((GEOSITE,CN)))),REJECT
   # Custom
   # Ad blocking
   - DOMAIN-KEYWORD,admarvel,REJECT
@@ -142,7 +143,9 @@ rules:
   - IP-CIDR,127.0.0.0/8,DIRECT,no-resolve
   - IP-CIDR,172.16.0.0/12,DIRECT,no-resolve
   - IP-CIDR,192.168.0.0/16,DIRECT,no-resolve
-  - IP-CIDR,198.18.0.0/16,DIRECT,no-resolve
+  # Fake-IP range must never be dialed direct; a leaked fake IP
+  # fails fast instead of hanging on a bogus direct route.
+  - IP-CIDR,198.18.0.0/16,REJECT,no-resolve
   - IP-CIDR,224.0.0.0/4,DIRECT,no-resolve
   - IP-CIDR6,::1/128,DIRECT,no-resolve
   - IP-CIDR6,fc00::/7,DIRECT,no-resolve

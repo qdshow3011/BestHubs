@@ -72,13 +72,17 @@ func TestGuardGeoRulesConvertsAndKeepsCnFallbackUntilCached(t *testing.T) {
 		"nodes": {"type": "http", "url": "https://example.com/nodes.yaml"},
 	}
 	guardGeoRulesMode(raw, true)
-	want := []string{
-		"RULE-SET,bh-geosite-cn,DIRECT",
-		"DOMAIN-SUFFIX,cn,DIRECT",
-		"MATCH,PROXY",
+	if len(raw.Rule) < 4 ||
+		raw.Rule[0] != "RULE-SET,bh-geosite-cn,DIRECT" ||
+		raw.Rule[1] != "DOMAIN-SUFFIX,cn,DIRECT" ||
+		raw.Rule[len(raw.Rule)-1] != "MATCH,PROXY" {
+		t.Fatalf("uncached rules = %v, want CN suffix fallback before MATCH", raw.Rule)
 	}
-	if strings.Join(raw.Rule, "\n") != strings.Join(want, "\n") {
-		t.Fatalf("uncached rules = %v, want %v", raw.Rule, want)
+	joined := strings.Join(raw.Rule, "\n")
+	for _, suffix := range []string{"qq.com", "baidu.com", "taobao.com"} {
+		if !strings.Contains(joined, "DOMAIN-SUFFIX,"+suffix+",DIRECT") {
+			t.Fatalf("uncached rules = %v, missing %s fallback", raw.Rule, suffix)
+		}
 	}
 	if _, ok := raw.RuleProvider["remote"]; !ok {
 		t.Fatal("http rule provider dropped; rule sets need it")

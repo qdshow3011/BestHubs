@@ -73,8 +73,10 @@ void main() {
           if (startError case final error?) {
             throw error;
           }
+          tunnelStatus = 'connected';
           return true;
         case 'stop':
+          tunnelStatus = 'disconnected';
           return true;
         case 'setCapture':
           captureCalls.add(call.arguments as bool);
@@ -371,6 +373,23 @@ void main() {
     expect(captureCalls, [true, false, true]);
   });
 
+  test(
+    'stopListener stops a native tunnel this session never started',
+    () async {
+      for (final status in ['connected', 'reasserting']) {
+        tunnelStatus = status;
+        serviceCalls.clear();
+        await core.stopListener();
+        expect(
+          serviceCalls,
+          contains('stop'),
+          reason: 'native $status must receive a service stop',
+        );
+        expect(tunnelStatus, 'disconnected');
+      }
+    },
+  );
+
   test('stopListener tolerates a tunnel stopped outside the app', () async {
     messenger.setMockMethodCallHandler(serviceChannel, (call) async {
       switch (call.method) {
@@ -419,6 +438,7 @@ void main() {
     coreEventManager.addListener(listener);
     addTearDown(() => coreEventManager.removeListener(listener));
     await core.start();
+    tunnelStatus = 'disconnected';
     await messenger.handlePlatformMessage(
       'io.shtong.app/service',
       const StandardMethodCodec().encodeMethodCall(

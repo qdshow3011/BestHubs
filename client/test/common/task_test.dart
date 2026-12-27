@@ -257,7 +257,7 @@ void main() {
         containsAll(['1.1.1.1', 'system://']),
       );
       expect(config['hosts']['router.local'], ['192.168.1.1', '192.168.1.2']);
-      expect(config['sniffer']['sniff']['HTTP']['ports'], ['80', '443']);
+      expect(config['sniffer']['sniff']['HTTP']['ports'], ['80', '8080-8880']);
       expect(
         config['proxy-providers']['remote']['path'],
         startsWith('/profiles/providers/7/proxies/'),
@@ -268,11 +268,12 @@ void main() {
       );
       expect(config['rules'], [
         'DOMAIN-SUFFIX,getbesthubs.com,DIRECT',
+        'AND,((NETWORK,UDP),(DST-PORT,443),(NOT,((GEOSITE,CN)))),REJECT',
         'DOMAIN-SUFFIX,added.example,Original',
         'DOMAIN,existing.example,DIRECT',
         'MATCH,Original',
       ]);
-      expect(result.counts, (groups: 0, proxies: 0, rules: 4));
+      expect(result.counts, (groups: 0, proxies: 0, rules: 5));
     },
   );
 
@@ -330,8 +331,8 @@ void main() {
         ),
       );
       final rules = (loadYaml(real.yaml) as YamlMap)['rules'] as List;
-      // The panel direct rule leads; the profile's own two rules trail.
-      return rules.sublist(1, rules.length - 2);
+      // Panel direct + proxied-QUIC reject lead; profile rules trail.
+      return rules.sublist(2, rules.length - 2);
     }
 
     test('go where each is mapped', () async {
@@ -642,6 +643,7 @@ DOMAIN,c.example,REJECT
     expect(config['proxy-groups'][0]['type'], 'select');
     expect(config['rules'], [
       'DOMAIN-SUFFIX,getbesthubs.com,DIRECT',
+      'AND,((NETWORK,UDP),(DST-PORT,443),(NOT,((GEOSITE,CN)))),REJECT',
       'DOMAIN,custom.example,DIRECT',
     ]);
   });
@@ -1000,7 +1002,7 @@ DOMAIN,c.example,REJECT
 
       expect(tun['stack'], 'gvisor');
       expect(tun['auto-route'], true);
-      expect(tun['mtu'], 1500);
+      expect(tun['mtu'], 1400);
       expect(tun['strict-route'], true);
       expect(tun.containsKey('congestion-controller'), isFalse);
       expect(tun['udp-timeout'], 60);
@@ -1097,6 +1099,7 @@ DOMAIN-SUFFIX,ads.example.com,REJECT
       expect(config['rules'], [
         'DOMAIN-SUFFIX,getbesthubs.com,DIRECT',
         'DOMAIN-SUFFIX,ads.example.com,REJECT',
+        'AND,((NETWORK,UDP),(DST-PORT,443),(NOT,((GEOSITE,CN)))),REJECT',
         'MATCH,DIRECT',
       ]);
     });

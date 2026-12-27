@@ -17,7 +17,7 @@ void main() {
     expect(dns['proxy-server-nameserver'], ['223.5.5.5', '119.29.29.29']);
   });
 
-  test('explicit DNS choices and domestic-only DNS are left alone', () {
+  test('explicit DNS choices stay, domestic-only DNS respects rules', () {
     final explicit = normalizeDnsForTun({
       'enable': true,
       'respect-rules': false,
@@ -29,7 +29,7 @@ void main() {
       'enable': true,
       'nameserver': ['https://doh.pub/dns-query'],
     });
-    expect(domestic.containsKey('respect-rules'), isFalse);
+    expect(domestic['respect-rules'], true);
   });
 
   test('sniffing is enabled so bare-IP apps still match domain rules', () {
