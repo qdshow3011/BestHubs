@@ -47,6 +47,7 @@ class CheckTrafficExceeded extends Command
             $servers = Server::where(function ($query) use ($groupIds) {
                 foreach ($groupIds as $groupId) {
                     $query->orWhereJsonContains('group_ids', (string) $groupId);
+                    $query->orWhereJsonContains('group_ids', (int) $groupId);
                 }
             })->get(['id']);
             foreach ($servers as $server) {

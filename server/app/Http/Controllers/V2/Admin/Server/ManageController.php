@@ -63,6 +63,9 @@ class ManageController extends Controller
     public function save(ServerSave $request)
     {
         $params = $request->validated();
+        if (isset($params['group_ids']) && is_array($params['group_ids'])) {
+            $params['group_ids'] = array_values(array_unique(array_map('strval', $params['group_ids'])));
+        }
         if ($request->input('id')) {
             $server = Server::find($request->input('id'));
             if (!$server) {

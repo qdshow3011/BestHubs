@@ -203,7 +203,7 @@ class UpstreamSubscriptionController extends Controller
     {
         $source->name = $params['name'] ?? $source->name ?? '上游订阅';
         $source->user_agent = $params['user_agent'] ?? $source->user_agent;
-        $source->group_ids = $params['group_ids'] ?? $source->group_ids ?? [];
+        $source->group_ids = array_values(array_unique(array_map('strval', $params['group_ids'] ?? $source->group_ids ?? [])));
         $source->route_ids = $params['route_ids'] ?? $source->route_ids ?? [];
         $source->tags = $params['tags'] ?? $source->tags ?? [];
         $source->rate = $params['rate'] ?? $source->rate ?? 1;

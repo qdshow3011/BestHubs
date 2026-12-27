@@ -187,7 +187,7 @@ class UpstreamSubscriptionImporter
     private function sourceDefaults(UpstreamSubscription $source): array
     {
         return [
-            'group_ids' => $source->group_ids ?? [],
+            'group_ids' => array_values(array_unique(array_map('strval', $source->group_ids ?? []))),
             'route_ids' => $source->route_ids ?? [],
             'tags' => $source->tags ?? [],
             'rate' => $source->rate ?? 1,

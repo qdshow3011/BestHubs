@@ -39,7 +39,7 @@ class NodeSyncService
      */
     public static function notifyUsersUpdatedByGroup(int $groupId): void
     {
-        $servers = Server::whereJsonContains('group_ids', (string) $groupId)
+        $servers = Server::where(fn ($q) => $q->whereJsonContains('group_ids', (string) $groupId)->orWhereJsonContains('group_ids', (int) $groupId))
             ->get();
 
         foreach ($servers as $server) {
@@ -63,6 +63,7 @@ class NodeSyncService
         $servers = Server::where(function ($query) use ($groupIds) {
             foreach ($groupIds as $groupId) {
                 $query->orWhereJsonContains('group_ids', (string) $groupId);
+                $query->orWhereJsonContains('group_ids', (int) $groupId);
             }
         })->get();
         foreach ($servers as $server) {
@@ -95,7 +96,7 @@ class NodeSyncService
      */
     public static function notifyUserRemovedFromGroup(int $userId, int $groupId): void
     {
-        $servers = Server::whereJsonContains('group_ids', (string) $groupId)
+        $servers = Server::where(fn ($q) => $q->whereJsonContains('group_ids', (string) $groupId)->orWhereJsonContains('group_ids', (int) $groupId))
             ->get();
 
         foreach ($servers as $server) {

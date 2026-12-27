@@ -119,6 +119,31 @@ void main() {
       expect(catalog.last.region, '新加坡');
     });
 
+    test('full catalog keeps panel nodes beside one subscription node', () {
+      // kaisheng regression (v0.2.26): subscription carried only
+      // 大阪-01 while the panel listed 77 nodes; home/startup must
+      // show all 77, not discard the 76 panel-only nodes.
+      final catalog = buildNodeCatalog(
+        groups: [
+          const Group(
+            type: GroupType.Selector,
+            name: 'Proxy',
+            now: '大阪-01',
+            all: [Proxy(name: '大阪-01', type: 'vless')],
+          ),
+        ],
+        selectedMap: const {},
+        panelNodes: [
+          const XboardNode(id: 176, name: '大阪-01', rate: 1),
+          for (var i = 1; i <= 76; i++)
+            XboardNode(id: i, name: 'trojan-$i', rate: 1),
+        ],
+      );
+      expect(catalog.length, 77);
+      expect(catalog.where((n) => n.inSubscription).length, 1);
+      expect(catalog.where((n) => !n.inSubscription).length, 76);
+    });
+
     test('search, sort, grouping and auto select', () {
       final catalog = buildNodeCatalog(
         groups: groups,

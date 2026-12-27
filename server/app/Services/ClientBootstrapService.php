@@ -96,7 +96,7 @@ class ClientBootstrapService
                 return [
                     'id' => (int) $group->id,
                     'name' => $group->name,
-                    'server_count' => Server::whereJsonContains('group_ids', (string) $group->id)
+                    'server_count' => Server::where(fn ($q) => $q->whereJsonContains('group_ids', (string) $group->id)->orWhereJsonContains('group_ids', (int) $group->id))
                         ->where('show', true)->count(),
                     'selected' => in_array((int) $group->id, $selected, true),
                 ];

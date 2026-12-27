@@ -66,6 +66,7 @@ class ServerService
                 foreach ($groupIds as $groupId) {
                     // 节点 group_ids 存字符串形态（"2"），与既有口径一致
                     $query->orWhereJsonContains('group_ids', (string) $groupId);
+                    $query->orWhereJsonContains('group_ids', (int) $groupId);
                 }
             })
             ->where('show', true)
@@ -127,6 +128,7 @@ class ServerService
                 // 显式空数组 [] 的用户两条都不命中（无节点），符合“不选任何组”语义。
                 foreach ($groupIds as $groupId) {
                     $query->orWhereJsonContains('group_ids', (int) $groupId);
+                    $query->orWhereJsonContains('group_ids', (string) $groupId);
                 }
                 $query->orWhere(function ($q) use ($groupIds) {
                     $q->whereNull('group_ids')->whereIn('group_id', $groupIds);

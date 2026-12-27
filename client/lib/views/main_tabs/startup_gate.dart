@@ -210,17 +210,10 @@ class _StartupFunctionPageState extends ConsumerState<_StartupFunctionPage> {
       marks: ref.watch(proxyMarksProvider),
     );
     final availability = ref.watch(sceneAvailabilityProvider);
-    final inSubscription = [
-      for (final node in catalog)
-        if (node.inSubscription) node,
-    ];
-    // Before the core loads subscription groups, the panel list is
-    // the node list: show it instead of an empty page.
-    final nodes = sortNodesForScene(
-      inSubscription.isNotEmpty ? inSubscription : catalog,
-      scenario,
-      availability,
-    );
+    // Always show the full catalog (panel + subscription merged);
+    // discarding panel-only nodes hid 76 kaisheng nodes behind the
+    // single subscription node (v0.2.26).
+    final nodes = sortNodesForScene(catalog, scenario, availability);
     final connected = running && coreStatus == CoreStatus.connected;
     return Scaffold(
       title: 'BestHubs',

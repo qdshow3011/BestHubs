@@ -116,7 +116,8 @@ class UserController extends Controller
                 $ids = User::normalizeGroupIds($values);
                 $query->where(function ($q) use ($ids) {
                     foreach ($ids as $id) {
-                        $q->orWhereJsonContains('group_ids', $id);
+                        $q->orWhereJsonContains('group_ids', (string) $id);
+                        $q->orWhereJsonContains('group_ids', (int) $id);
                     }
                     $q->orWhere(function ($qq) use ($ids) {
                         $qq->whereNull('group_ids')->whereIn('group_id', $ids);
