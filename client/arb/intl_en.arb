@@ -1509,7 +1509,7 @@
   "xboardNodeOffline": "Offline",
   "xboardNodeMetaOnly": "Node connection details come from the subscription; this list shows status only.",
   "xboardNodesEmpty": "No nodes yet — sync and try again.",
-  "xboardTickets": "Tickets",
+  "xboardTickets": "Tickets / Support",
   "xboardTicketNew": "New ticket",
   "xboardTicketSubject": "Subject",
   "xboardTicketMessage": "Message",

@@ -4425,7 +4425,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get xboardNodesEmpty => 'No nodes yet — sync and try again.';
 
   @override
-  String get xboardTickets => 'Tickets';
+  String get xboardTickets => 'Tickets / Support';
 
   @override
   String get xboardTicketNew => 'New ticket';

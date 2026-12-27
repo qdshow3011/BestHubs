@@ -1320,7 +1320,7 @@
   "xboardNodeOffline": "离线",
   "xboardNodeMetaOnly": "节点连接信息来自订阅，这里仅显示状态。",
   "xboardNodesEmpty": "暂无节点，请同步后重试。",
-  "xboardTickets": "工单",
+  "xboardTickets": "工单/联系客服",
   "xboardTicketNew": "新建工单",
   "xboardTicketSubject": "主题",
   "xboardTicketMessage": "内容",

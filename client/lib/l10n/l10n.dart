@@ -8038,7 +8038,7 @@ abstract class AppLocalizations {
   /// No description provided for @xboardTickets.
   ///
   /// In en, this message translates to:
-  /// **'Tickets'**
+  /// **'Tickets / Support'**
   String get xboardTickets;
 
   /// No description provided for @xboardTicketNew.

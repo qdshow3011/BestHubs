@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:shtong/common/common.dart';
 import 'package:shtong/features/form/form.dart';
-import 'package:shtong/l10n/l10n.dart';
 import 'package:shtong/state.dart';
 import 'package:shtong/ui/icons/icons.dart';
 import 'package:shtong/ui/ui.dart';
@@ -14,6 +13,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'models.dart';
 import 'state.dart';
 
+/// 工单/联系客服: submit a ticket, list mine, read the support
+/// replies in the detail and follow up (追问) there.
 class XboardTicketsView extends ConsumerStatefulWidget {
   const XboardTicketsView({super.key});
 
@@ -72,6 +73,19 @@ class _XboardTicketsViewState extends ConsumerState<XboardTicketsView> {
           children: [
             generateSection(
               items: [
+                DecorationListItem(
+                  leading: const GlyphIcon(AppGlyphs.add),
+                  title: Text(appLocalizations.xboardTicketNew),
+                  subtitle: Text(localizeZh('连接、充值、账号等问题，提交后客服在工单里回复')),
+                  onPressed: () {
+                    BaseNavigator.push(context, const XboardNewTicketView());
+                  },
+                ),
+              ],
+            ),
+            generateSection(
+              title: localizeZh('我的工单'),
+              items: [
                 if (state.tickets.isEmpty && !state.busy)
                   DecorationListItem(
                     title: Text(appLocalizations.xboardTicketEmpty),
@@ -79,19 +93,17 @@ class _XboardTicketsViewState extends ConsumerState<XboardTicketsView> {
                 for (final ticket in state.tickets)
                   DecorationListItem(
                     leading: GlyphIcon(
-                      ticket.status == 0
-                          ? AppGlyphs.send
-                          : AppGlyphs.checkCircle,
+                      ticket.isClosed ? AppGlyphs.checkCircle : AppGlyphs.send,
                     ),
                     title: Text(ticket.subject),
                     subtitle: Text(
                       [
-                        ticket.status == 0
-                            ? appLocalizations.xboardTicketOpen
-                            : appLocalizations.xboardTicketClosed,
-                        DateTime.fromMillisecondsSinceEpoch(
-                          ticket.createdAt * 1000,
-                        ).show,
+                        localizeZh(xboardTicketCategoryLabel(ticket.category)),
+                        localizeZh(xboardTicketStatusLabel(ticket)),
+                        if (ticket.createdAt > 0)
+                          DateTime.fromMillisecondsSinceEpoch(
+                            ticket.createdAt * 1000,
+                          ).show,
                       ].join(' · '),
                     ),
                     onPressed: () {
@@ -185,6 +197,22 @@ class _XboardTicketDetailViewState
         children: [
           generateSection(
             items: [
+              DecorationListItem(
+                leading: const GlyphIcon(AppGlyphs.info),
+                title: Text(
+                  [
+                    localizeZh(xboardTicketCategoryLabel(ticket.category)),
+                    localizeZh(xboardTicketStatusLabel(ticket)),
+                  ].join(' · '),
+                ),
+                subtitle: ticket.createdAt > 0
+                    ? Text(
+                        DateTime.fromMillisecondsSinceEpoch(
+                          ticket.createdAt * 1000,
+                        ).show,
+                      )
+                    : null,
+              ),
               for (final message in ticket.messages)
                 DecorationListItem(
                   leading: GlyphIcon(
@@ -195,11 +223,19 @@ class _XboardTicketDetailViewState
                         ? appLocalizations.xboardYou
                         : appLocalizations.xboardAdmin,
                   ),
-                  subtitle: Text(message.message),
+                  subtitle: Text(
+                    [
+                      message.message,
+                      if (message.createdAt > 0)
+                        DateTime.fromMillisecondsSinceEpoch(
+                          message.createdAt * 1000,
+                        ).show,
+                    ].join('\n'),
+                  ),
                 ),
-              if (ticket.status == 0) ...[
+              if (!ticket.isClosed) ...[
                 FormRow(
-                  title: appLocalizations.xboardTicketReply,
+                  title: localizeZh('追问'),
                   trailing: FormRowTextField(
                     controller: _replyController,
                     hintText: appLocalizations.xboardTicketMessage,
@@ -212,21 +248,6 @@ class _XboardTicketDetailViewState
                   leading: const GlyphIcon(AppGlyphs.send),
                   title: Text(appLocalizations.xboardSend),
                   onPressed: _saving ? null : _reply,
-                ),
-                DecorationListItem(
-                  leading: const GlyphIcon(AppGlyphs.close),
-                  title: Text(appLocalizations.xboardTicketClose),
-                  onPressed: () {
-                    unawaited(
-                      globalState.safeRun(
-                        () => ref
-                            .read(xboardProvider.notifier)
-                            .closeTicket(ticket.id),
-                        silence: false,
-                        title: appLocalizations.xboardTicketClose,
-                      ),
-                    );
-                  },
                 ),
               ],
             ],
@@ -248,7 +269,7 @@ class XboardNewTicketView extends ConsumerStatefulWidget {
 class _XboardNewTicketViewState extends ConsumerState<XboardNewTicketView> {
   late final TextEditingController _subjectController;
   late final TextEditingController _messageController;
-  var _level = 1;
+  var _category = xboardTicketCategories.first;
   var _saving = false;
   String? _error;
 
@@ -264,14 +285,6 @@ class _XboardNewTicketViewState extends ConsumerState<XboardNewTicketView> {
     _subjectController.dispose();
     _messageController.dispose();
     super.dispose();
-  }
-
-  String _levelLabel(int level, AppLocalizations l10n) {
-    return switch (level) {
-      0 => l10n.xboardTicketLevelLow,
-      2 => l10n.xboardTicketLevelHigh,
-      _ => l10n.xboardTicketLevelMedium,
-    };
   }
 
   Future<void> _submit() async {
@@ -290,7 +303,7 @@ class _XboardNewTicketViewState extends ConsumerState<XboardNewTicketView> {
           .read(xboardProvider.notifier)
           .saveTicket(
             _subjectController.text.trim(),
-            _level,
+            _category,
             _messageController.text.trim(),
           );
       if (mounted) Navigator.of(context).pop();
@@ -316,23 +329,24 @@ class _XboardNewTicketViewState extends ConsumerState<XboardNewTicketView> {
       children: [
         generateSection(
           items: [
+            ListItem<String>.options(
+              leading: const GlyphIcon(AppGlyphs.info),
+              title: Text(localizeZh('分类')),
+              options: xboardTicketCategories,
+              value: _category,
+              textBuilder: (category) =>
+                  localizeZh(xboardTicketCategoryLabel(category)),
+              onChanged: (category) {
+                setState(() => _category = category);
+              },
+            ),
             FormRow(
-              title: appLocalizations.xboardTicketSubject,
+              title: localizeZh('标题'),
               trailing: FormRowTextField(
                 controller: _subjectController,
                 hintText: appLocalizations.required,
                 textInputAction: TextInputAction.next,
               ),
-            ),
-            ListItem<int>.options(
-              leading: const GlyphIcon(AppGlyphs.info),
-              title: Text(appLocalizations.xboardLevel),
-              options: const [0, 1, 2],
-              value: _level,
-              textBuilder: (level) => _levelLabel(level, appLocalizations),
-              onChanged: (level) {
-                setState(() => _level = level);
-              },
             ),
             FormRow(
               title: appLocalizations.xboardTicketMessage,

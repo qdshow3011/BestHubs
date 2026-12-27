@@ -522,34 +522,43 @@ void main() {
   });
 
   group('ticket, invite, config endpoints', () {
-    test('ticket fetch, detail, save, reply and close', () async {
+    test('ticket list, detail, create and reply on the tickets API', () async {
       final (:adapter, :client) = _client({
-        '/api/v1/user/ticket/fetch': _ok([
-          {'id': 4, 'subject': 'Help'},
+        '/api/v1/user/tickets': _ok([
+          {'id': 4, 'title': 'Help', 'category': 'connection'},
         ]),
-        '/api/v1/user/ticket/save': _ok(true),
-        '/api/v1/user/ticket/reply': _ok(true),
-        '/api/v1/user/ticket/close': _ok(true),
+        '/api/v1/user/tickets/4': _ok({
+          'id': 4,
+          'title': 'Help',
+          'category': 'connection',
+          'status': 'replied',
+          'replies': [
+            {'id': 1, 'content': 'hi', 'sender_type': 'user'},
+            {'id': 2, 'content': 'fixed', 'sender_type': 'admin'},
+          ],
+        }),
+        '/api/v1/user/tickets/4/reply': _ok(true),
       });
       expect((await client.ticketFetch()).single.subject, 'Help');
-      expect((await client.ticketDetail(4)).id, 4);
-      expect(adapter.requests.last.uri.queryParameters['id'], '4');
-      await client.ticketSave('Help', 1, 'body');
+      final detail = await client.ticketDetail(4);
+      expect(detail.id, 4);
+      expect(detail.messages.last.isMe, isFalse);
+      expect(adapter.requests.last.uri.path, '/api/v1/user/tickets/4');
+      await client.ticketSave('Help', 'connection', 'body');
+      expect(adapter.requests.last.uri.path, '/api/v1/user/tickets');
       expect(adapter.requests.last.data, {
+        'category': 'connection',
         'subject': 'Help',
-        'level': 1,
+        'title': 'Help',
         'message': 'body',
+        'content': 'body',
       });
       await client.ticketReply(4, 'more');
-      expect(adapter.requests.last.data, {'id': 4, 'message': 'more'});
-      await client.ticketClose(4);
-      expect(adapter.requests.last.data, {'id': 4});
-
-      final missing = _client({'/api/v1/user/ticket/fetch': _ok([])});
-      await expectLater(
-        missing.client.ticketDetail(99),
-        throwsA(isA<XboardException>()),
-      );
+      expect(adapter.requests.last.uri.path, '/api/v1/user/tickets/4/reply');
+      expect(adapter.requests.last.data, {
+        'message': 'more',
+        'content': 'more',
+      });
     });
 
     test('invite fetch, invite save and reset security', () async {

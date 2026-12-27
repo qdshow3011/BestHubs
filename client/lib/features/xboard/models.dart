@@ -1081,6 +1081,32 @@ class XboardBalanceInfo {
   final List<XboardBalanceLog> logs;
 }
 
+/// Support ticket categories the panel accepts on
+/// POST /api/v1/user/tickets; labels are the Chinese names shown in
+/// the client (连接/充值/账号/其他).
+const xboardTicketCategories = ['connection', 'recharge', 'account', 'other'];
+
+String xboardTicketCategoryLabel(String category) {
+  return switch (category) {
+    'connection' || '连接' => '连接',
+    'recharge' || '充值' => '充值',
+    'account' || '账号' => '账号',
+    'other' || '其他' => '其他',
+    _ => category,
+  };
+}
+
+String xboardTicketStatusLabel(XboardTicket ticket) {
+  if (ticket.statusLabel.isNotEmpty) return ticket.statusLabel;
+  return switch (ticket.statusText) {
+    'open' || 'pending' || '待处理' || '开启' => '待处理',
+    'replied' || 'answered' || '已回复' => '已回复',
+    'closed' || 'resolved' || '已关闭' || '已解决' => '已关闭',
+    '' => ticket.status >= 2 ? '已关闭' : '待处理',
+    _ => ticket.statusText,
+  };
+}
+
 class XboardTicketMessage {
   const XboardTicketMessage({
     required this.id,
@@ -1090,11 +1116,30 @@ class XboardTicketMessage {
   });
 
   factory XboardTicketMessage.fromJson(Map<String, Object?> json) {
+    final sender = xboardAsString(
+      json['sender_type'] ?? json['role'] ?? json['from'] ?? json['sender'],
+    ).toLowerCase();
+    final isAdmin =
+        xboardAsBool(json['is_admin']) ||
+        xboardAsBool(json['from_admin']) ||
+        sender == 'admin' ||
+        sender == 'support' ||
+        sender == '客服';
+    final isMe =
+        !isAdmin &&
+        (xboardAsBool(json['is_me']) ||
+            xboardAsBool(json['isMe']) ||
+            sender == 'user' ||
+            sender == 'me' ||
+            sender == 'customer' ||
+            sender == '用户');
     return XboardTicketMessage(
       id: xboardAsInt(json['id']),
-      message: xboardAsString(json['message']),
-      isMe: xboardAsBool(json['is_me']),
-      createdAt: xboardAsInt(json['created_at']),
+      message: xboardAsString(
+        json['message'] ?? json['content'] ?? json['body'],
+      ),
+      isMe: isMe,
+      createdAt: xboardAsEpochSeconds(json['created_at']),
     );
   }
 
@@ -1108,39 +1153,70 @@ class XboardTicket {
   const XboardTicket({
     required this.id,
     this.subject = '',
+    this.category = 'other',
     this.level = 0,
     this.status = 0,
+    this.statusText = '',
+    this.statusLabel = '',
+    this.content = '',
     this.createdAt = 0,
     this.updatedAt = 0,
     this.messages = const [],
   });
 
   factory XboardTicket.fromJson(Map<String, Object?> json) {
-    final messages = json['message'];
+    final rawMessages = json['replies'] ?? json['messages'] ?? json['message'];
+    final messages = rawMessages is List
+        ? [
+            for (final item in rawMessages)
+              if (xboardAsMap(item) case final map?)
+                XboardTicketMessage.fromJson(map),
+          ]
+        : const <XboardTicketMessage>[];
+    final content = xboardAsString(json['content'] ?? json['body']);
+    final rawStatus = json['status'];
     return XboardTicket(
       id: xboardAsInt(json['id']),
-      subject: xboardAsString(json['subject']),
+      subject: xboardAsString(json['subject'] ?? json['title']),
+      category: xboardAsString(json['category'], 'other'),
       level: xboardAsInt(json['level']),
-      status: xboardAsInt(json['status']),
-      createdAt: xboardAsInt(json['created_at']),
-      updatedAt: xboardAsInt(json['updated_at']),
-      messages: messages is List
+      status: xboardAsInt(rawStatus),
+      statusText: rawStatus is String ? rawStatus : '',
+      statusLabel: xboardAsString(json['status_label'] ?? json['statusLabel']),
+      content: content,
+      createdAt: xboardAsEpochSeconds(json['created_at']),
+      updatedAt: xboardAsEpochSeconds(json['updated_at']),
+      messages: messages.isEmpty && content.isNotEmpty
           ? [
-              for (final item in messages)
-                if (item is Map<String, Object?>)
-                  XboardTicketMessage.fromJson(item),
+              XboardTicketMessage(
+                id: 0,
+                message: content,
+                isMe: true,
+                createdAt: xboardAsEpochSeconds(json['created_at']),
+              ),
             ]
-          : const [],
+          : messages,
     );
   }
 
   final int id;
   final String subject;
+  final String category;
   final int level;
   final int status;
+  final String statusText;
+  final String statusLabel;
+  final String content;
   final int createdAt;
   final int updatedAt;
   final List<XboardTicketMessage> messages;
+
+  bool get isClosed =>
+      statusText == 'closed' ||
+      statusText == 'resolved' ||
+      statusText == '已关闭' ||
+      statusText == '已解决' ||
+      (statusText.isEmpty && status >= 2);
 }
 
 class XboardInviteCode {

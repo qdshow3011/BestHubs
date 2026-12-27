@@ -419,6 +419,7 @@ class Xboard extends _$Xboard {
     final tickets = [
       for (final item in state.tickets)
         if (item.id == id) ticket else item,
+      if (!state.tickets.any((item) => item.id == id)) ticket,
     ];
     state = state.copyWith(tickets: tickets);
     return ticket;
@@ -1121,19 +1122,18 @@ class Xboard extends _$Xboard {
     return _guarded(() => _api().rechargeCheck(tradeNo));
   }
 
-  Future<void> saveTicket(String subject, int level, String message) async {
-    await _guarded(() => _api().ticketSave(subject, level, message));
+  Future<void> saveTicket(
+    String subject,
+    String category,
+    String message,
+  ) async {
+    await _guarded(() => _api().ticketSave(subject, category, message));
     await refreshTickets();
   }
 
   Future<void> replyTicket(int id, String message) async {
     await _guarded(() => _api().ticketReply(id, message));
     await refreshTicketDetail(id);
-  }
-
-  Future<void> closeTicket(int id) async {
-    await _guarded(() => _api().ticketClose(id));
-    await refreshTickets();
   }
 
   Future<void> generateInviteCode() async {

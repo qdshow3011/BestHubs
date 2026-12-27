@@ -485,6 +485,31 @@ void main() {
       expect(ticket.messages.first.isMe, isTrue);
       expect(ticket.messages.last.isMe, isFalse);
       expect(XboardTicket.fromJson(const {}).messages, isEmpty);
+
+      final support = XboardTicket.fromJson({
+        'id': 7,
+        'title': '连不上',
+        'category': 'connection',
+        'status': 'replied',
+        'content': '一直转圈',
+        'created_at': '2026-12-27T12:00:00+08:00',
+        'replies': [
+          {'id': 1, 'content': '一直转圈', 'sender_type': 'user'},
+          {'id': 2, 'content': '请换节点重试', 'sender_type': 'admin'},
+        ],
+      });
+      expect(support.subject, '连不上');
+      expect(xboardTicketCategoryLabel(support.category), '连接');
+      expect(xboardTicketStatusLabel(support), '已回复');
+      expect(support.isClosed, isFalse);
+      expect(support.messages.last.isMe, isFalse);
+      expect(support.createdAt, greaterThan(0));
+      expect(xboardTicketCategories.map(xboardTicketCategoryLabel), [
+        '连接',
+        '充值',
+        '账号',
+        '其他',
+      ]);
     });
 
     test('invite parses codes and the positional stat list', () {

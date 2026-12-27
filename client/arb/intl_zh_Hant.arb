@@ -1311,7 +1311,7 @@
   "xboardNodeOffline": "離線",
   "xboardNodeMetaOnly": "節點連接資訊來自訂閱，這裡僅顯示狀態。",
   "xboardNodesEmpty": "暫無節點，請同步後重試。",
-  "xboardTickets": "工單",
+  "xboardTickets": "工單/聯絡客服",
   "xboardTicketNew": "新增工單",
   "xboardTicketSubject": "主題",
   "xboardTicketMessage": "內容",

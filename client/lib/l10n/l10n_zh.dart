@@ -4297,7 +4297,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get xboardNodesEmpty => '暂无节点，请同步后重试。';
 
   @override
-  String get xboardTickets => '工单';
+  String get xboardTickets => '工单/联系客服';
 
   @override
   String get xboardTicketNew => '新建工单';
@@ -10494,7 +10494,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get xboardNodesEmpty => '暫無節點，請同步後重試。';
 
   @override
-  String get xboardTickets => '工單';
+  String get xboardTickets => '工單/聯絡客服';
 
   @override
   String get xboardTicketNew => '新增工單';

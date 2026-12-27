@@ -768,33 +768,59 @@ class XboardApiClient {
     return (await getPaymentMethodsResult()).methods;
   }
 
-  Future<List<XboardTicket>> ticketFetch({int? id}) async {
-    final items = await _getList('/api/v1/user/ticket/fetch', {
-      if (id != null) 'id': id,
-    });
+  /// Support tickets (工单/联系客服) on the panel's ticket API; the
+  /// existing login token rides in [_authHeaders] like every user call.
+  /// List and detail shapes vary (bare list, {tickets: [...]},
+  /// paginator {data: [...]}, {ticket: {...}}), so both parse loosely.
+  Future<List<XboardTicket>> ticketFetch() async {
+    final data = await _get('/api/v1/user/tickets');
+    final items = _ticketItems(data);
     return [for (final item in items) XboardTicket.fromJson(item)];
   }
 
-  Future<XboardTicket> ticketDetail(int id) async {
-    final items = await ticketFetch(id: id);
-    if (items.isEmpty) throw const XboardException('Ticket does not exist');
-    return items.first;
+  List<Map<String, Object?>> _ticketItems(Map<String, Object?> data) {
+    for (final key in ['items', 'tickets', 'data', 'list']) {
+      final value = data[key];
+      if (value is List) {
+        return [for (final item in value) ?xboardAsMap(item)];
+      }
+      final nested = xboardAsMap(value);
+      if (nested != null) {
+        final items = _ticketItems(nested);
+        if (items.isNotEmpty) return items;
+      }
+    }
+    return const [];
   }
 
-  Future<void> ticketSave(String subject, int level, String message) async {
-    await _post('/api/v1/user/ticket/save', {
+  Future<XboardTicket> ticketDetail(int id) async {
+    final data = await _get('/api/v1/user/tickets/$id');
+    final ticket = xboardAsMap(data['ticket']) ?? data;
+    if (ticket.isEmpty || ticket['value'] != null) {
+      throw const XboardException('Ticket does not exist');
+    }
+    return XboardTicket.fromJson(ticket);
+  }
+
+  Future<void> ticketSave(
+    String subject,
+    String category,
+    String message,
+  ) async {
+    await _post('/api/v1/user/tickets', {
+      'category': category,
       'subject': subject,
-      'level': level,
+      'title': subject,
       'message': message,
+      'content': message,
     });
   }
 
   Future<void> ticketReply(int id, String message) async {
-    await _post('/api/v1/user/ticket/reply', {'id': id, 'message': message});
-  }
-
-  Future<void> ticketClose(int id) async {
-    await _post('/api/v1/user/ticket/close', {'id': id});
+    await _post('/api/v1/user/tickets/$id/reply', {
+      'message': message,
+      'content': message,
+    });
   }
 
   Future<XboardInviteInfo> inviteFetch() async {

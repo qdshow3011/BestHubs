@@ -9,6 +9,7 @@ import 'package:shtong/features/xboard/billing_view.dart';
 import 'package:shtong/features/xboard/invite_view.dart';
 import 'package:shtong/features/xboard/models.dart';
 import 'package:shtong/features/xboard/state.dart';
+import 'package:shtong/features/xboard/tickets_view.dart';
 import 'package:shtong/features/xboard/view.dart';
 import 'package:shtong/ui/icons/icons.dart';
 import 'package:shtong/views/tools.dart';
@@ -107,6 +108,12 @@ class _MineViewState extends ConsumerState<MineView> {
                 title: Text(l10n.announcements),
                 trailing: announcements > 0 ? Text('$announcements') : null,
                 widget: const AnnouncementsView(),
+              ),
+              ListItem.open(
+                leading: const GlyphIcon(AppGlyphs.send),
+                title: Text(l10n.xboardTickets),
+                subtitle: Text(localizeZh('提交工单、查看客服回复')),
+                widget: const XboardTicketsView(),
               ),
               ListItem.open(
                 leading: const GlyphIcon(AppGlyphs.info),
