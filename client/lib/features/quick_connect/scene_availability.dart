@@ -12,11 +12,11 @@ import 'state.dart';
 
 /// Per-node scene availability (v0.2.24): real through-node probes to
 /// the scene's target domains, cached 30 minutes. A node with a
-/// fresh failed verdict is greyed out and unselectable for that
-/// scene in the UI and rejected again in the pick logic; a node
-/// never probed (core off, sweep pending) is "unknown", never
-/// silently greyed. Sorting puts available nodes first by probe
-/// delay, unknown next by node delay, unavailable last.
+/// fresh failed verdict does not support that scene: the home list
+/// hides it outright (v0.2.27, no greyed row) and the pick logic
+/// rejects it again; a node never probed (core off, sweep pending)
+/// is "unknown", never silently hidden. Sorting puts available
+/// nodes first by probe delay, unknown next by node delay.
 enum SceneAvailability { available, unavailable, unknown }
 
 class SceneNodeVerdict {
@@ -80,9 +80,9 @@ SceneNodeVerdict? regionPolicyVerdict(
   CatalogNode node,
   OverseasScenario scenario,
 ) {
-  // Only a real maintenance flag greys a node without probing. A
+  // Only a real maintenance flag hides a node without probing. A
   // panel node whose subscription group has not loaded yet (core
-  // off at cold start) is unknown, never "maintenance": greying the
+  // off at cold start) is unknown, never "maintenance": hiding the
   // whole account list before connection hid every node (v0.2.25).
   if (node.maintenance) {
     return const SceneNodeVerdict(
@@ -159,6 +159,23 @@ List<CatalogNode> sortNodesForScene(
     return a.$1.compareTo(b.$1);
   });
   return [for (final entry in indexed) entry.$2];
+}
+
+/// Home list for [scenario] (v0.2.27): nodes known not to support
+/// the scene are hidden, not greyed; the rest keep the scene delay
+/// order (available by probe delay, then unknown by node delay).
+/// Switching scene re-runs this against that scene's verdicts, so
+/// its supporting nodes appear in delay order and the previous
+/// scene's unsupported nodes drop out.
+List<CatalogNode> visibleNodesForScene(
+  List<CatalogNode> nodes,
+  OverseasScenario scenario,
+  SceneAvailabilityState availability,
+) {
+  return [
+    for (final node in sortNodesForScene(nodes, scenario, availability))
+      if (!availability.isKnownUnavailable(node, scenario)) node,
+  ];
 }
 
 class SceneAvailabilityNotifier extends Notifier<SceneAvailabilityState> {

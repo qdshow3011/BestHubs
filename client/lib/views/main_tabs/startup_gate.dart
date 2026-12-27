@@ -22,8 +22,9 @@ import 'stats_logic.dart';
 /// - not registered / not logged in: the startup home IS the
 ///   register/login page;
 /// - registered history account: auto-login from the persisted
-///   session, then the startup function page (scene selection,
-///   node list, connection start); confirming there enters home.
+///   session, then the startup function page (scene selection and
+///   connection start, no node list: the node is auto-picked for
+///   the scene); confirming there enters home.
 /// No signing terms are shown on any startup page (user ruling
 /// 2026-12-27); the full text stays viewable from the tools page.
 /// Other flavors keep the previous gate (login pushed over home).
@@ -118,13 +119,13 @@ class _StartupGateState extends ConsumerState<StartupGate> {
   }
 }
 
-/// Startup function page: scene selection, the account node list
-/// and the connection start; confirming enters the app home.
-/// Shown once per cold start after auto-login / login / register.
-/// Nodes come from the panel list before connection (unknown, not
-/// greyed) and from the subscription groups once connected, when
-/// the through-node scene sweep sorts available first and greys
-/// unavailable. No signing terms on this page.
+/// Startup function page: scene selection and the connection
+/// start; confirming enters the app home. Shown once per cold
+/// start after auto-login / login / register. No nodes are shown
+/// here (v0.2.27): picking a scene, or flipping the connection on,
+/// auto-picks the best node for that scene through the scene pick;
+/// the home list then shows only that scene's supporting nodes.
+/// No signing terms on this page.
 class _StartupFunctionPage extends ConsumerStatefulWidget {
   const _StartupFunctionPage({required this.onEnter});
 
@@ -172,13 +173,22 @@ class _StartupFunctionPageState extends ConsumerState<_StartupFunctionPage> {
   }
 
   void _setRunning(bool value) {
-    if (value) {
-      ref.read(autoConnectProvider.notifier).markManualConnect();
-      ref.read(scenePickProvider.notifier).syncFocusSelection();
-    } else {
+    if (!value) {
       ref.read(autoConnectProvider.notifier).markManualDisconnect();
+      unawaited(
+        ref
+            .read(setupActionProvider.notifier)
+            .setRunning(false)
+            .then<void>((_) {}, onError: (Object _) {}),
+      );
+      return;
     }
-    final act = homeConnectAction(isAndroid: system.isAndroid, value: value);
+    // No node is chosen on this page: switching on auto-picks the
+    // best node for the current scene (the pick starts the core,
+    // probes candidates through their exits and selects the
+    // winner), instead of reusing whatever node was focused.
+    ref.read(autoConnectProvider.notifier).markManualConnect();
+    final act = homeConnectAction(isAndroid: system.isAndroid, value: true);
     if (act.enableVpnSetting) {
       ref
           .read(vpnSettingProvider.notifier)
@@ -186,9 +196,8 @@ class _StartupFunctionPageState extends ConsumerState<_StartupFunctionPage> {
     }
     unawaited(
       ref
-          .read(setupActionProvider.notifier)
-          .setRunning(value)
-          .then<void>((_) {}, onError: (Object _) {}),
+          .read(scenePickProvider.notifier)
+          .apply(ref.read(overseasScenarioProvider).canonical),
     );
   }
 
@@ -200,20 +209,6 @@ class _StartupFunctionPageState extends ConsumerState<_StartupFunctionPage> {
     final running = ref.watch(isStartProvider);
     final coreStatus = ref.watch(coreStatusProvider);
     final email = ref.watch(xboardProvider.select((state) => state.email));
-    final xboard = ref.watch(xboardProvider);
-    final delayMap = ref.watch(delayDataSourceProvider);
-    final catalog = buildNodeCatalog(
-      groups: ref.watch(groupsProvider),
-      selectedMap: ref.watch(selectedMapProvider),
-      panelNodes: xboard.servers,
-      delays: {for (final byName in delayMap.values) ...byName},
-      marks: ref.watch(proxyMarksProvider),
-    );
-    final availability = ref.watch(sceneAvailabilityProvider);
-    // Always show the full catalog (panel + subscription merged);
-    // discarding panel-only nodes hid 76 kaisheng nodes behind the
-    // single subscription node (v0.2.26).
-    final nodes = sortNodesForScene(catalog, scenario, availability);
     final connected = running && coreStatus == CoreStatus.connected;
     return Scaffold(
       title: 'BestHubs',
@@ -233,13 +228,15 @@ class _StartupFunctionPageState extends ConsumerState<_StartupFunctionPage> {
                       ? localizeZh('已自动登录')
                       : localizeZh('已自动登录：$email'),
                 ),
-                subtitle: Text(localizeZh('选择场景并启动连接，确定后进入首页。')),
+                subtitle: Text(localizeZh('选择场景后自动优选节点并连接，确定后进入首页。')),
               ),
             ],
           ),
           generateSection(
             title: l10n.homeScenePick,
-            footer: localizeZh('点场景即启动连接并经节点探测优选；AI应用只保留能连通美国顶级大模型服务的节点。'),
+            footer: localizeZh(
+              '点场景即启动连接并按场景自动优选节点，启动页不显示节点；进入首页后只显示支持当前场景的节点，按延迟从短到长排列。',
+            ),
             items: [
               for (final item in sceneChoices)
                 DecorationListItem(
@@ -253,9 +250,12 @@ class _StartupFunctionPageState extends ConsumerState<_StartupFunctionPage> {
                   subtitle: item == scenario && pick.verifying
                       ? Text(l10n.sceneVerifying)
                       : item == scenario && pick.phase == ScenePickPhase.failed
-                      ? Text(pick.detail ?? localizeZh('优选失败，请重试或手工选节点。'))
-                      : item == scenario && pick.nodeName != null
-                      ? Text(pick.nodeName!)
+                      ? Text(localizeZh('优选失败，请重试，或进入首页手工选节点。'))
+                      : item == scenario &&
+                            pick.scenario == scenario &&
+                            pick.phase == ScenePickPhase.done &&
+                            pick.nodeName != null
+                      ? Text(localizeZh('已按场景自动优选节点'))
                       : null,
                   isSelected: item == scenario,
                   onPressed: () => unawaited(
@@ -271,31 +271,10 @@ class _StartupFunctionPageState extends ConsumerState<_StartupFunctionPage> {
                 title: Text(
                   connected ? l10n.homeConnected : l10n.homeNotConnected,
                 ),
-                subtitle: Text(localizeZh('连接启动开关')),
+                subtitle: Text(localizeZh('打开即按当前场景自动优选节点并连接')),
                 value: running,
                 onChanged: _setRunning,
               ),
-            ],
-          ),
-          generateSection(
-            title: l10n.homeAllNodes,
-            footer: localizeZh(
-              availability.sweeping
-                  ? '正在经节点探测当前场景目标…'
-                  : connected
-                  ? '可用节点按经节点探测场景目标的延迟排序，不可用节点置灰不可选（探测结果缓存30分钟）。'
-                  : '未连接：先显示账号节点，点场景或打开连接后经节点探测排序。',
-            ),
-            items: [
-              if (nodes.isEmpty)
-                DecorationListItem(
-                  title: Text(localizeZh('暂无节点，正在同步账号…')),
-                  onPressed: () => unawaited(
-                    ref.read(xboardProvider.notifier).syncAccount(),
-                  ),
-                ),
-              for (final node in nodes.take(120))
-                _nodeRow(node, scenario, availability),
             ],
           ),
           Padding(
@@ -311,58 +290,6 @@ class _StartupFunctionPageState extends ConsumerState<_StartupFunctionPage> {
           ),
         ],
       ),
-    );
-  }
-
-  Widget _nodeRow(
-    CatalogNode node,
-    OverseasScenario scenario,
-    SceneAvailabilityState availability,
-  ) {
-    final verdict = availability.verdictFor(node, scenario);
-    final unavailable = verdict.availability == SceneAvailability.unavailable;
-    return DecorationListItem(
-      leading: GlyphIcon(
-        unavailable ? AppGlyphs.block : AppGlyphs.status,
-        color: unavailable ? context.colorScheme.onSurfaceVariant : null,
-      ),
-      title: Text(
-        node.name,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: unavailable
-            ? TextStyle(color: context.colorScheme.onSurfaceVariant)
-            : null,
-      ),
-      subtitle: Text(
-        [
-          if (node.region.isNotEmpty) node.regionLabel,
-          if (unavailable)
-            localizeZh(
-              verdict.reason == 'region'
-                  ? '该场景不可用（地区排除）'
-                  : verdict.reason == 'maintenance'
-                  ? '该场景不可用（维护中）'
-                  : '该场景不可用（探测未连通）',
-            )
-          else if (verdict.availability == SceneAvailability.available)
-            localizeZh('场景可用 · 探测 ${verdict.probeDelayMs} ms')
-          else
-            localizeZh('场景未检测'),
-        ].join(' · '),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-      onPressed: unavailable
-          ? null
-          : () {
-              ref.read(autoConnectProvider.notifier).markManual(node.name);
-              unawaited(
-                ref
-                    .read(scenePickProvider.notifier)
-                    .applyManual(scenario, node.name),
-              );
-            },
     );
   }
 }

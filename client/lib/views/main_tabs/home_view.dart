@@ -61,13 +61,6 @@ class _HomeViewState extends ConsumerState<HomeView> {
   String? _testStep;
   var _testResults = <({String text, bool ok})>[];
 
-  /// 方案九第1项： the selected node's pinned list position, captured
-  /// when the selection lands on it and held across delay re-sorts
-  /// (connectivity test, 10-minute node sync) until another node is
-  /// selected.
-  String? _pinnedNodeName;
-  int? _pinnedNodeIndex;
-
   @override
   void initState() {
     super.initState();
@@ -665,41 +658,22 @@ class _HomeViewState extends ConsumerState<HomeView> {
       delays: {for (final byName in delayMap.values) ...byName},
       marks: ref.watch(proxyMarksProvider),
     );
-    // Pure delay order (plan6 item 5) for every unselected node; the
-    // selected node is pinned at the position it held when selected
-    // (方案九第1项), so a connectivity test or node sync reorders the
-    // rest around it without moving it.
     final availability = ref.watch(sceneAvailabilityProvider);
     final hasSubscription = catalog.any((node) => node.inSubscription);
-    // Always show the full catalog: panel nodes missing from the
-    // subscription (e.g. group_ids type mismatch server-side) must
-    // not be discarded just because one node is in the subscription
-    // (kaisheng showed only 大阪-01, v0.2.26).
-    var nodes = sortNodesForScene(catalog, scenario, availability);
+    // Only nodes supporting the current scene are shown, in delay
+    // order (v0.2.27): known-unsupported nodes are hidden, not
+    // greyed, and switching scene re-filters against that scene's
+    // verdicts. The catalog itself stays complete (panel nodes
+    // missing from the subscription must not be discarded, kaisheng
+    // showed only 大阪-01 in v0.2.26); hiding is by scene verdict
+    // only, and unprobed nodes stay visible until a verdict lands.
+    var nodes = visibleNodesForScene(catalog, scenario, availability);
     final memory = ref.watch(sceneNodeMemoryProvider).of(scenario);
     final focused = ref.watch(focusedNodeProvider);
     final checked = effectiveSelectedNodeName(
       nodes,
       preferred: focused ?? memory?.nodeName ?? current,
     );
-    if (checked != _pinnedNodeName) {
-      _pinnedNodeName = checked;
-      _pinnedNodeIndex = checked == null
-          ? null
-          : nodes.indexWhere((node) => node.name == checked);
-      if (_pinnedNodeIndex != null && _pinnedNodeIndex! < 0) {
-        _pinnedNodeIndex = null;
-      }
-    }
-    // Scene order (available by probe delay, grey last) wins once
-    // verdicts exist; the pin only holds the pre-probe delay order.
-    if (availability.verdicts.isEmpty) {
-      nodes = pinSelectedHomeNode(
-        nodes,
-        selectedName: _pinnedNodeName,
-        pinnedIndex: _pinnedNodeIndex,
-      );
-    }
     final query = _nodeQuery.trim();
     if (query.isNotEmpty) nodes = filterCatalog(nodes, query);
     _visibleNodeNames = [for (final node in nodes.take(120)) node.name];
@@ -711,10 +685,10 @@ class _HomeViewState extends ConsumerState<HomeView> {
           title: Text(
             localizeZh(
               availability.sweeping
-                  ? '正在经节点探测当前场景目标…'
+                  ? '正在经节点探测当前场景目标…不支持当前场景的节点将隐藏。'
                   : !hasSubscription && catalog.isNotEmpty
-                  ? '未连接：先显示账号节点，点场景或打开连接后经节点探测排序。'
-                  : '可用节点按经节点探测场景目标的延迟排序，不可用节点置灰不可选（探测结果缓存30分钟）',
+                  ? '未连接：先显示账号节点，连接后经节点探测，只保留支持当前场景的节点并按延迟排序。'
+                  : '只显示支持当前场景的节点，按延迟从短到长排列；不支持的节点已隐藏，换场景后按新场景展现（探测结果缓存30分钟）。',
             ),
           ),
         ),
@@ -726,7 +700,14 @@ class _HomeViewState extends ConsumerState<HomeView> {
             onChanged: (value) => setState(() => _nodeQuery = value),
           ),
         ),
-        if (nodes.isEmpty) DecorationListItem(title: Text(l10n.homeNoNodes)),
+        if (nodes.isEmpty)
+          DecorationListItem(
+            title: Text(
+              query.isEmpty && catalog.isNotEmpty
+                  ? localizeZh('当前场景暂无可用节点，请切换场景或重新连接探测。')
+                  : l10n.homeNoNodes,
+            ),
+          ),
         for (final node in nodes.take(120))
           _nodeRow(
             context,
@@ -754,9 +735,9 @@ class _HomeViewState extends ConsumerState<HomeView> {
     final verdict = ref
         .watch(sceneAvailabilityProvider)
         .verdictFor(node, scenario);
-    final sceneUnavailable =
-        verdict.availability == SceneAvailability.unavailable;
-    final greyed = sceneUnavailable || locked;
+    // Known-unsupported nodes never reach this row (hidden by
+    // visibleNodesForScene); only the trial rate lock greys a row.
+    final greyed = locked;
     final delay = node.delayMs;
     final edited = ref.watch(
       nodeOverridesProvider.select((state) => state.containsKey(node.name)),
@@ -788,15 +769,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
           if (manual) localizeZh('已手动指定'),
           if (edited) localizeZh('已本地编辑'),
           if (locked) localizeZh('充值后可用'),
-          if (sceneUnavailable)
-            localizeZh(
-              verdict.reason == 'region'
-                  ? '该场景不可用（地区排除）'
-                  : verdict.reason == 'maintenance'
-                  ? '该场景不可用（维护中）'
-                  : '该场景不可用（探测未连通）',
-            )
-          else if (verdict.availability == SceneAvailability.available)
+          if (verdict.availability == SceneAvailability.available)
             localizeZh(
               '场景可用 · 探测 ${verdict.probeDelayMs} ms（${verdict.passedTargets}/${verdict.totalTargets} 目标连通）',
             )
@@ -839,9 +812,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
           ),
         ],
       ),
-      onPressed: sceneUnavailable
-          ? null
-          : locked
+      onPressed: locked
           ? () => unawaited(
               BaseNavigator.push(context, const XboardBalanceView()),
             )

@@ -153,4 +153,86 @@ void main() {
       SceneAvailability.unknown,
     );
   });
+
+  test('visible: unsupported hidden, delay order, scene switch (v0.2.27)', () {
+    final now = DateTime.now();
+    SceneNodeVerdict ok(int delay) => SceneNodeVerdict(
+      availability: SceneAvailability.available,
+      probeDelayMs: delay,
+      passedTargets: 3,
+      totalTargets: 3,
+      checkedAt: now,
+    );
+    SceneNodeVerdict bad() => SceneNodeVerdict(
+      availability: SceneAvailability.unavailable,
+      passedTargets: 0,
+      totalTargets: 3,
+      checkedAt: now,
+      reason: 'probe',
+    );
+    final nodes = [
+      node('hk', region: 'HK', delayMs: 5),
+      node('slow-ok', delayMs: 900),
+      node('fast-ok', delayMs: 800),
+      node('dead', delayMs: 10),
+      node('unknown', delayMs: 20),
+      node('maint', delayMs: 1),
+    ];
+    const maint = CatalogNode(
+      name: 'maint',
+      groupName: 'main',
+      groupType: GroupType.Selector,
+      region: 'US',
+      delayMs: 1,
+      maintenance: true,
+    );
+    final catalog = [...nodes.take(5), maint];
+    final state = SceneAvailabilityState(
+      verdicts: {
+        'ai': {'slow-ok': ok(400), 'fast-ok': ok(100), 'dead': bad()},
+        'general': {'dead': ok(30), 'hk': ok(40)},
+      },
+    );
+    // AI: hk region-excluded, dead probe-failed and maint are hidden
+    // (not greyed); available by probe delay, then unknown.
+    expect(
+      [
+        for (final item in visibleNodesForScene(
+          catalog,
+          OverseasScenario.ai,
+          state,
+        ))
+          item.name,
+      ],
+      ['fast-ok', 'slow-ok', 'unknown'],
+    );
+    // Switching scene re-shows nodes supporting the new scene, in
+    // that scene's delay order; maint stays hidden everywhere.
+    expect(
+      [
+        for (final item in visibleNodesForScene(
+          catalog,
+          OverseasScenario.general,
+          state,
+        ))
+          item.name,
+      ],
+      ['dead', 'hk', 'unknown', 'fast-ok', 'slow-ok'],
+    );
+  });
+
+  test('visible: unprobed catalog stays shown before connect', () {
+    final catalog = [node('b', delayMs: 200), node('a', delayMs: 50)];
+    expect(
+      [
+        for (final item in visibleNodesForScene(
+          catalog,
+          OverseasScenario.work,
+          const SceneAvailabilityState(),
+        ))
+          item.name,
+      ],
+      ['a', 'b'],
+    );
+  });
 }
