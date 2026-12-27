@@ -18,14 +18,15 @@ void main() {
     expect(pureVpnAppGroupId, 'group.com.getbesthubs.vpn');
   });
 
-  test('scene choices carry no AI scene and stored AI falls back', () {
-    expect(sceneChoices, [OverseasScenario.general, OverseasScenario.work]);
-    expect(OverseasScenario.ai.canonical, OverseasScenario.ai);
-    expect(OverseasScenarioInfo.fromStorageKey('ai'), OverseasScenario.general);
-    expect(
-      OverseasScenarioInfo.fromStorageKey('chatgpt'),
+  test('scene choices include AI应用 node scene (v0.2.24)', () {
+    expect(sceneChoices, [
       OverseasScenario.general,
-    );
+      OverseasScenario.work,
+      OverseasScenario.ai,
+    ]);
+    expect(OverseasScenario.ai.canonical, OverseasScenario.ai);
+    expect(OverseasScenarioInfo.fromStorageKey('ai'), OverseasScenario.ai);
+    expect(OverseasScenarioInfo.fromStorageKey('chatgpt'), OverseasScenario.ai);
     expect(OverseasScenarioInfo.fromStorageKey('work'), OverseasScenario.work);
   });
 

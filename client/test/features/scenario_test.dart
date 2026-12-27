@@ -225,14 +225,14 @@ void main() {
       );
     });
 
-    test('storage keys round-trip; legacy AI scenes fall back to 普通跨境', () {
+    test('storage keys round-trip; legacy AI scenes land on AI应用', () {
       expect(
         OverseasScenarioInfo.fromStorageKey('chatgpt'),
-        OverseasScenario.general,
+        OverseasScenario.ai,
       );
       expect(
         OverseasScenarioInfo.fromStorageKey('gemini'),
-        OverseasScenario.general,
+        OverseasScenario.ai,
       );
       expect(
         OverseasScenarioInfo.fromStorageKey('nope'),

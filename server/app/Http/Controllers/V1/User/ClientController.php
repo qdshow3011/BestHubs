@@ -17,6 +17,38 @@ use Illuminate\Http\Request;
  */
 class ClientController extends Controller
 {
+    /**
+     * 场景优选可用性探测目标（v0.2.24）。
+     * GET /api/v1/user/client/scene-targets
+     * 服务端只下发目标清单；真实探测由客户端 core 经节点出口执行
+     * （服务端无法经外部节点出口探测）。AI应用目标为美国顶级大模型
+     * 服务，3 个中至少 2 个经节点连通才算可用。
+     */
+    public function sceneTargets(Request $request)
+    {
+        return $this->success([
+            'scenes' => [
+                'general' => [
+                    'urls' => ['https://www.google.com'],
+                    'min_pass' => 1,
+                ],
+                'work' => [
+                    'urls' => ['https://www.google.com', 'https://github.com'],
+                    'min_pass' => 1,
+                ],
+                'ai' => [
+                    'urls' => [
+                        'https://chatgpt.com',
+                        'https://claude.ai',
+                        'https://gemini.google.com',
+                    ],
+                    'min_pass' => 2,
+                ],
+            ],
+            'cache_seconds' => 1800,
+        ]);
+    }
+
     public function bootstrap(Request $request, ClientBootstrapService $service)
     {
         $user = User::find($request->user()->id);

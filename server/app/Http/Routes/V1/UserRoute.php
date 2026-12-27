@@ -94,6 +94,8 @@ class UserRoute
             // Client bootstrap / devices / subscription reset
             $router->get('/client/bootstrap', [ClientController::class, 'bootstrap'])
                 ->middleware('throttle:60,1');
+            $router->get('/client/scene-targets', [ClientController::class, 'sceneTargets'])
+                ->middleware('throttle:60,1');
             $router->get('/client/groups', [ClientController::class, 'groups'])
                 ->middleware('throttle:60,1');
             $router->post('/client/groups', [ClientController::class, 'saveGroups'])

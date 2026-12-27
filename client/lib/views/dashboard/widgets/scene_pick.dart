@@ -246,7 +246,7 @@ class _ScenePickCardState extends ConsumerState<ScenePickCard> {
                 ),
             ],
           );
-          final isAi = scenario == OverseasScenario.ai;
+          final isAi = scenario == OverseasScenario.ai && !isPureVpnFlavor;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 12,

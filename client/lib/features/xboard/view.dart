@@ -6,6 +6,7 @@ import 'package:shtong/providers/providers.dart';
 import 'package:shtong/features/form/form.dart';
 import 'package:shtong/l10n/l10n.dart';
 import 'package:shtong/state.dart';
+import 'package:shtong/views/disclaimer.dart';
 import 'package:shtong/ui/icons/icons.dart';
 import 'package:shtong/widgets/widgets.dart';
 import 'package:flutter/services.dart';
@@ -21,7 +22,12 @@ import 'models.dart';
 import 'state.dart';
 
 class XboardView extends ConsumerStatefulWidget {
-  const XboardView({super.key});
+  const XboardView({super.key, this.onAuthed});
+
+  /// Startup flow hook (v0.2.24): when set, a successful
+  /// login/register hands control back instead of going home, so
+  /// the startup function page comes next.
+  final VoidCallback? onAuthed;
 
   @override
   ConsumerState<XboardView> createState() => _XboardViewState();
@@ -44,9 +50,12 @@ class _XboardViewState extends ConsumerState<XboardView> {
           : appLocalizations.xboard,
       body: NullStatusSwitcher(
         isLoading: !state.initialized,
-        child: state.authed
+        child: state.authed && widget.onAuthed == null
             ? _XboardAccountView(state: state)
-            : _XboardAuthView(baseUrl: state.baseUrl),
+            : _XboardAuthView(
+                baseUrl: state.baseUrl,
+                onAuthed: widget.onAuthed,
+              ),
       ),
     );
   }
@@ -177,9 +186,10 @@ String? _healthText(BuildContext context, XboardState state) {
 enum _XboardAuthMode { login, register, forget }
 
 class _XboardAuthView extends ConsumerStatefulWidget {
-  const _XboardAuthView({required this.baseUrl});
+  const _XboardAuthView({required this.baseUrl, this.onAuthed});
 
   final String baseUrl;
+  final VoidCallback? onAuthed;
 
   @override
   ConsumerState<_XboardAuthView> createState() => _XboardAuthViewState();
@@ -199,6 +209,7 @@ class _XboardAuthViewState extends ConsumerState<_XboardAuthView> {
   final _codeFocus = FocusNode();
   var _mode = _XboardAuthMode.login;
   var _saving = false;
+  var _agreed = false;
   var _advancedExpanded = false;
   String? _error;
   String? _urlError;
@@ -215,6 +226,11 @@ class _XboardAuthViewState extends ConsumerState<_XboardAuthView> {
     _confirmPasswordController = TextEditingController();
     _codeController = TextEditingController();
     _inviteController = TextEditingController();
+    _agreed =
+        ref.read(
+          appSettingProvider.select((state) => state.acceptedDisclaimerVersion),
+        ) >=
+        disclaimerVersion;
   }
 
   @override
@@ -273,6 +289,10 @@ class _XboardAuthViewState extends ConsumerState<_XboardAuthView> {
     if (!email.contains('@') || email.startsWith('@') || email.endsWith('@')) {
       setState(() => _emailError = appLocalizations.authEmailInvalid);
       _emailFocus.requestFocus();
+      return;
+    }
+    if (isPureVpnFlavor && !_agreed) {
+      setState(() => _error = localizeZh('请先阅读并勾选同意签约内容，再登录或注册。'));
       return;
     }
     setState(() {
@@ -335,6 +355,19 @@ class _XboardAuthViewState extends ConsumerState<_XboardAuthView> {
   /// with zero balance or an expired trial; home shows the status.
   void _goHome() {
     if (!mounted) return;
+    if (isPureVpnFlavor) {
+      ref
+          .read(appSettingProvider.notifier)
+          .update(
+            (state) =>
+                state.copyWith(acceptedDisclaimerVersion: disclaimerVersion),
+          );
+    }
+    final onAuthed = widget.onAuthed;
+    if (onAuthed != null) {
+      onAuthed();
+      return;
+    }
     ref.read(currentPageLabelProvider.notifier).toPage(PageLabel.ai);
     final navigator = Navigator.of(context);
     if (navigator.canPop()) navigator.popUntil((route) => route.isFirst);
@@ -490,6 +523,35 @@ class _XboardAuthViewState extends ConsumerState<_XboardAuthView> {
             ),
           ),
         ],
+        if (isPureVpnFlavor)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Checkbox(
+                value: _agreed,
+                onChanged: _saving
+                    ? null
+                    : (value) => setState(() => _agreed = value ?? false),
+              ),
+              Expanded(
+                child: Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      localizeZh('我已阅读并同意'),
+                      style: AppTextStyle.footnote.of(context),
+                    ),
+                    TextButton(
+                      onPressed: () => unawaited(
+                        BaseNavigator.push(context, const DisclaimerView()),
+                      ),
+                      child: Text(localizeZh('《签约内容》')),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         SizedBox(
           height: 52,
           child: FilledButton(

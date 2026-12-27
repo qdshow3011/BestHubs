@@ -5,6 +5,8 @@ import 'package:collection/collection.dart';
 import 'package:shtong/common/common.dart';
 import 'package:shtong/enum/enum.dart';
 import 'package:shtong/features/quick_connect/logic.dart';
+import 'package:shtong/features/quick_connect/scenario.dart';
+import 'package:shtong/features/quick_connect/scene_verify.dart';
 import 'package:shtong/models/models.dart';
 import 'package:shtong/providers/providers.dart';
 import 'package:shtong/ui/ui.dart' show BannerLevel;
@@ -347,6 +349,33 @@ class Xboard extends _$Xboard {
 
   Future<void> sendEmailCode(String email) async {
     await _guarded(() => _api().sendEmailVerify(email));
+  }
+
+  /// Server-issued scene targets; null keeps the built-in list.
+  /// Only https URLs on the three known scenes are accepted, and
+  /// min_pass is clamped to the URL count, so a drifted panel can
+  /// never widen or break the availability口径.
+  Future<Map<OverseasScenario, SceneTargets>?> fetchSceneTargets() async {
+    if (!state.authed) return null;
+    final data = await _api().sceneTargets();
+    final scenes = data?['scenes'];
+    if (scenes is! Map) return null;
+    final result = <OverseasScenario, SceneTargets>{};
+    for (final scenario in sceneChoices) {
+      final entry = scenes[scenario.storageKey];
+      if (entry is! Map) continue;
+      final rawUrls = entry['urls'];
+      if (rawUrls is! List) continue;
+      final urls = [
+        for (final url in rawUrls)
+          if (url is String && url.startsWith('https://')) url,
+      ];
+      if (urls.isEmpty) continue;
+      final rawMin = entry['min_pass'];
+      final minPass = rawMin is num ? rawMin.toInt().clamp(1, urls.length) : 1;
+      result[scenario] = SceneTargets(urls: urls, minPass: minPass);
+    }
+    return result.isEmpty ? null : result;
   }
 
   Future<void> logout() async {

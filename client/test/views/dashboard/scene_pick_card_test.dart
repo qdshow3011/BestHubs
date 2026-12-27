@@ -94,7 +94,7 @@ void main() {
     expect(find.text('办公社交'), findsOneWidget);
     expect(find.text('智能分流'), findsNothing);
     expect(find.text('全局代理'), findsNothing);
-    expect(find.text('AI 应用'), findsNothing);
+    expect(find.text('AI 应用'), findsOneWidget);
 
     await tester.tap(find.text('办公社交'));
     await tester.pump();
@@ -114,7 +114,7 @@ void main() {
     expect(find.text('立即同步'), findsWidgets);
   });
 
-  testWidgets('stored AI scene falls back; scene taps run the pick', (
+  testWidgets('stored AI scene shows AI应用 chip; scene taps run the pick', (
     tester,
   ) async {
     await mockPreferences({'overseasScenario': 'ai', 'aiApp': 'general'});
@@ -136,7 +136,7 @@ void main() {
       ],
     );
 
-    expect(find.text('AI 应用'), findsNothing);
+    expect(find.text('AI 应用'), findsOneWidget);
     expect(find.text('ChatGPT'), findsNothing);
     expect(find.text('普通跨境'), findsOneWidget);
     expect(find.text('一键优选'), findsNothing);

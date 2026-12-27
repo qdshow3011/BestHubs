@@ -6,7 +6,7 @@ import 'package:shtong/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// True only after "Agree" and the restatement; any other way out declines.
+/// True only after "Agree"; any other way out declines.
 Future<bool> requestDisclaimerConsent() async {
   return await BaseNavigator.push<bool>(
         rootNavigatorKey.currentContext!,
@@ -302,6 +302,12 @@ class _ConsentBar extends StatelessWidget {
   }
 
   Future<void> _handleAgree(BuildContext context) async {
+    // BestHubs v0.2.24: signing is a plain agree tap; the copy/type
+    // the commitment restatement is gone.
+    if (isPureVpnFlavor) {
+      Navigator.of(context).pop(true);
+      return;
+    }
     final restated = await dialogs.showCommonDialog<bool>(
       context: context,
       dismissible: false,

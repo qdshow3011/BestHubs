@@ -6,6 +6,7 @@ import 'package:shtong/common/common.dart';
 import 'package:shtong/enum/enum.dart';
 import 'package:shtong/features/quick_connect/logic.dart';
 import 'package:shtong/features/quick_connect/scenario.dart';
+import 'package:shtong/features/quick_connect/scene_availability.dart';
 import 'package:shtong/features/quick_connect/scene_verify.dart';
 import 'package:shtong/features/quick_connect/state.dart';
 import 'package:shtong/providers/providers.dart';
@@ -264,8 +265,17 @@ class _XboardNodesViewState extends ConsumerState<XboardNodesView> {
   }
 
   void _connect(CatalogNode node) {
-    _manualNodeName = node.name;
     final scenario = ref.read(overseasScenarioProvider);
+    if (ref
+        .read(sceneAvailabilityProvider)
+        .isKnownUnavailable(node, scenario)) {
+      dialogs.showBanner(
+        localizeZh('该节点在当前场景下不可用，不能选择。请选可用节点，或切换场景后再选。'),
+        level: BannerLevel.warning,
+      );
+      return;
+    }
+    _manualNodeName = node.name;
     if (scenario != OverseasScenario.general &&
         scenarioEligible(node, scenario)) {
       final group = scenarioGroupFor(
@@ -355,7 +365,14 @@ class _XboardNodesViewState extends ConsumerState<XboardNodesView> {
 
   String _subtitle(CatalogNode node) {
     final l10n = context.appLocalizations;
+    final verdict = ref
+        .watch(sceneAvailabilityProvider)
+        .verdictFor(node, ref.watch(overseasScenarioProvider));
     return [
+      if (verdict.availability == SceneAvailability.unavailable)
+        localizeZh('该场景不可用')
+      else if (verdict.availability == SceneAvailability.available)
+        localizeZh('场景可用 · 探测 ${verdict.probeDelayMs} ms'),
       if (node.rate != null) l10n.proxyRate(formatProxyRate(node.rate!)),
       if (node.maintenance)
         l10n.nodeMaintenance
@@ -390,7 +407,15 @@ class _XboardNodesViewState extends ConsumerState<XboardNodesView> {
       delays: delays,
       marks: ref.watch(proxyMarksProvider),
     );
-    final visible = sortCatalog(filterCatalog(catalog, _query), _sort);
+    final availability = ref.watch(sceneAvailabilityProvider);
+    final scenarioForSort = ref.watch(overseasScenarioProvider);
+    final visible = availability.verdicts.isEmpty
+        ? sortCatalog(filterCatalog(catalog, _query), _sort)
+        : sortNodesForScene(
+            filterCatalog(catalog, _query),
+            scenarioForSort,
+            availability,
+          );
     final grouped = groupCatalogByRegion(visible);
     final hasProfile = ref.watch(
       profilesProvider.select((profiles) => profiles.isNotEmpty),
@@ -499,7 +524,7 @@ class _XboardNodesViewState extends ConsumerState<XboardNodesView> {
                       leading: const GlyphIcon(AppGlyphs.warning),
                       title: Text(l10n.globalDirectSceneWarning),
                     ),
-                  if (scenario == OverseasScenario.ai)
+                  if (scenario == OverseasScenario.ai && !isPureVpnFlavor)
                     ListItem<AiApp>.options(
                       leading: const GlyphIcon(AppGlyphs.sparkle),
                       title: Text(l10n.aiAppSelection),
@@ -509,7 +534,7 @@ class _XboardNodesViewState extends ConsumerState<XboardNodesView> {
                       textBuilder: _aiAppLabel,
                       onChanged: (value) => unawaited(_applyAiApp(value)),
                     ),
-                  if (scenario == OverseasScenario.ai)
+                  if (scenario == OverseasScenario.ai && !isPureVpnFlavor)
                     ListItem<AiTask>.options(
                       leading: const GlyphIcon(AppGlyphs.sparkle),
                       title: Text(l10n.aiTaskSelection),
@@ -522,7 +547,9 @@ class _XboardNodesViewState extends ConsumerState<XboardNodesView> {
                 ],
               ),
               generateSection(
-                footer: l10n.nodeRateTrafficHint,
+                footer: localizeZh(
+                  '可用节点按经节点探测场景目标的延迟排序，不可用节点置灰不可选（探测结果缓存30分钟）。',
+                ),
                 items: [
                   DecorationListItem(
                     leading: const GlyphIcon(AppGlyphs.status),
@@ -623,7 +650,11 @@ class _XboardNodesViewState extends ConsumerState<XboardNodesView> {
                             ),
                           ],
                         ),
-                        onPressed: node.usable ? () => _connect(node) : null,
+                        onPressed:
+                            node.usable &&
+                                !availability.isKnownUnavailable(node, scenario)
+                            ? () => _connect(node)
+                            : null,
                       ),
                   ],
                 ),

@@ -14,6 +14,51 @@ const sceneVerifyTotalBudget = Duration(seconds: 12);
 /// A node that failed a live probe stays demoted this long.
 const sceneVerifyDemoteDuration = Duration(minutes: 10);
 
+/// Scene availability targets (v0.2.24): the real domains a scene's
+/// traffic goes to. A node is available for a scene only when at
+/// least [SceneTargets.minPass] targets answer through that node's
+/// exit (core testDelay, current connection untouched). AI应用
+/// targets the US top-model services; 2 of 3 must answer, so one
+/// vendor outage does not grey out every node, and a node that can
+/// reach only one vendor is not sold as AI-ready. The server can
+/// override this list (GET /client/scene-targets); the built-in
+/// list is the fallback and the口径 never changes silently.
+class SceneTargets {
+  const SceneTargets({required this.urls, required this.minPass});
+
+  final List<String> urls;
+  final int minPass;
+}
+
+const builtinSceneTargets = <OverseasScenario, SceneTargets>{
+  OverseasScenario.general: SceneTargets(
+    urls: ['https://www.google.com'],
+    minPass: 1,
+  ),
+  OverseasScenario.work: SceneTargets(
+    urls: ['https://www.google.com', 'https://github.com'],
+    minPass: 1,
+  ),
+  OverseasScenario.ai: SceneTargets(
+    urls: [
+      'https://chatgpt.com',
+      'https://claude.ai',
+      'https://gemini.google.com',
+    ],
+    minPass: 2,
+  ),
+};
+
+SceneTargets sceneTargetsFor(
+  OverseasScenario scenario, {
+  Map<OverseasScenario, SceneTargets>? overrides,
+}) {
+  final canonical = scenario.canonical;
+  return overrides?[canonical] ??
+      builtinSceneTargets[canonical] ??
+      builtinSceneTargets[OverseasScenario.general]!;
+}
+
 /// The real domain a scene's traffic goes to; the probe requests it
 /// through the candidate node, so a pass proves the node carries the scene.
 String sceneProbeUrl(OverseasScenario scenario, AiApp app) {
@@ -23,7 +68,7 @@ String sceneProbeUrl(OverseasScenario scenario, AiApp app) {
       AiApp.claude => 'https://claude.ai',
       AiApp.muse => 'https://www.meta.ai',
       AiApp.gemini => 'https://gemini.google.com',
-      AiApp.general => 'https://openrouter.ai',
+      AiApp.general => 'https://chatgpt.com',
     };
   }
   return switch (scenario) {
@@ -33,7 +78,7 @@ String sceneProbeUrl(OverseasScenario scenario, AiApp app) {
     OverseasScenario.smart => 'https://www.google.com',
     OverseasScenario.global => 'https://www.google.com',
     OverseasScenario.general => 'https://www.google.com',
-    OverseasScenario.ai => 'https://openrouter.ai',
+    OverseasScenario.ai => 'https://chatgpt.com',
   };
 }
 

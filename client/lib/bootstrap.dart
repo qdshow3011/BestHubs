@@ -285,6 +285,11 @@ class Bootstrap {
   /// Android's exit only finishes the activity, so Dart keeps running after
   /// [SystemAction.handleExit] returns and must not go on to start the app.
   Future<bool> _handlerDisclaimer() async {
+    // BestHubs v0.2.24: no blocking full-screen signing page before
+    // the startup home. The startup flow (register/login page, then
+    // the function page) carries the signing link and records
+    // acceptance as an inevitable step of entering the app.
+    if (isPureVpnFlavor) return true;
     final acceptedVersion = _container.read(
       appSettingProvider.select((state) => state.acceptedDisclaimerVersion),
     );

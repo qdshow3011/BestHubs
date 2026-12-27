@@ -7,6 +7,7 @@ import 'package:shtong/features/quick_connect/auto_connect.dart';
 import 'package:shtong/features/quick_connect/logic.dart';
 import 'package:shtong/features/quick_connect/node_edit_view.dart';
 import 'package:shtong/features/quick_connect/scenario.dart';
+import 'package:shtong/features/quick_connect/scene_availability.dart';
 import 'package:shtong/features/quick_connect/scene_pick.dart';
 import 'package:shtong/features/quick_connect/state.dart';
 import 'package:shtong/features/xboard/balance_view.dart';
@@ -71,6 +72,31 @@ class _HomeViewState extends ConsumerState<HomeView> {
   void initState() {
     super.initState();
     _scrollController = sheetScrollController(context);
+    // Scene availability sweep (v0.2.24): probe through nodes when
+    // the scene changes or the connection comes up; the notifier
+    // itself refuses while the core is not connected.
+    ref.listenManual(overseasScenarioProvider, (_, next) {
+      unawaited(
+        ref.read(sceneAvailabilityProvider.notifier).sweep(next.canonical),
+      );
+    });
+    ref.listenManual(coreStatusProvider, (_, next) {
+      if (next == CoreStatus.connected) {
+        unawaited(
+          ref
+              .read(sceneAvailabilityProvider.notifier)
+              .sweep(ref.read(overseasScenarioProvider).canonical),
+        );
+      }
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(
+        ref
+            .read(sceneAvailabilityProvider.notifier)
+            .sweep(ref.read(overseasScenarioProvider).canonical),
+      );
+    });
   }
 
   @override
@@ -643,10 +669,15 @@ class _HomeViewState extends ConsumerState<HomeView> {
     // selected node is pinned at the position it held when selected
     // (方案九第1项), so a connectivity test or node sync reorders the
     // rest around it without moving it.
-    var nodes = sortHomeNodes([
-      for (final node in catalog)
-        if (node.inSubscription) node,
-    ]);
+    final availability = ref.watch(sceneAvailabilityProvider);
+    var nodes = sortNodesForScene(
+      [
+        for (final node in catalog)
+          if (node.inSubscription) node,
+      ],
+      scenario,
+      availability,
+    );
     final memory = ref.watch(sceneNodeMemoryProvider).of(scenario);
     final focused = ref.watch(focusedNodeProvider);
     final checked = effectiveSelectedNodeName(
@@ -662,17 +693,31 @@ class _HomeViewState extends ConsumerState<HomeView> {
         _pinnedNodeIndex = null;
       }
     }
-    nodes = pinSelectedHomeNode(
-      nodes,
-      selectedName: _pinnedNodeName,
-      pinnedIndex: _pinnedNodeIndex,
-    );
+    // Scene order (available by probe delay, grey last) wins once
+    // verdicts exist; the pin only holds the pre-probe delay order.
+    if (availability.verdicts.isEmpty) {
+      nodes = pinSelectedHomeNode(
+        nodes,
+        selectedName: _pinnedNodeName,
+        pinnedIndex: _pinnedNodeIndex,
+      );
+    }
     final query = _nodeQuery.trim();
     if (query.isNotEmpty) nodes = filterCatalog(nodes, query);
     _visibleNodeNames = [for (final node in nodes.take(120)) node.name];
     return generateSection(
       title: l10n.homeAllNodes,
       items: [
+        DecorationListItem(
+          leading: const GlyphIcon(AppGlyphs.target),
+          title: Text(
+            localizeZh(
+              availability.sweeping
+                  ? '正在经节点探测当前场景目标…'
+                  : '可用节点按经节点探测场景目标的延迟排序，不可用节点置灰不可选（探测结果缓存30分钟）',
+            ),
+          ),
+        ),
         FormRow(
           title: l10n.search,
           trailing: FormRowTextField(
@@ -706,6 +751,12 @@ class _HomeViewState extends ConsumerState<HomeView> {
     final l10n = context.appLocalizations;
     final rate = node.rate ?? 1;
     final locked = trial && rate > 1;
+    final verdict = ref
+        .watch(sceneAvailabilityProvider)
+        .verdictFor(node, scenario);
+    final sceneUnavailable =
+        verdict.availability == SceneAvailability.unavailable;
+    final greyed = sceneUnavailable || locked;
     final delay = node.delayMs;
     final edited = ref.watch(
       nodeOverridesProvider.select((state) => state.containsKey(node.name)),
@@ -722,11 +773,11 @@ class _HomeViewState extends ConsumerState<HomeView> {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         // 方案 1.3：节点行文字缩小一号，点击区域不变。
-        style: AppTextStyle.custom(
-          context,
-          size: 14,
-          leading: 19,
-        ).copyWith(color: context.colorScheme.onSurface),
+        style: AppTextStyle.custom(context, size: 14, leading: 19).copyWith(
+          color: greyed
+              ? context.colorScheme.onSurfaceVariant
+              : context.colorScheme.onSurface,
+        ),
       ),
       subtitle: Text(
         [
@@ -737,6 +788,20 @@ class _HomeViewState extends ConsumerState<HomeView> {
           if (manual) localizeZh('已手动指定'),
           if (edited) localizeZh('已本地编辑'),
           if (locked) localizeZh('充值后可用'),
+          if (sceneUnavailable)
+            localizeZh(
+              verdict.reason == 'region'
+                  ? '该场景不可用（地区排除）'
+                  : verdict.reason == 'maintenance'
+                  ? '该场景不可用（维护中）'
+                  : '该场景不可用（探测未连通）',
+            )
+          else if (verdict.availability == SceneAvailability.available)
+            localizeZh(
+              '场景可用 · 探测 ${verdict.probeDelayMs} ms（${verdict.passedTargets}/${verdict.totalTargets} 目标连通）',
+            )
+          else
+            localizeZh('场景未检测'),
         ].join(' · '),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
@@ -774,7 +839,9 @@ class _HomeViewState extends ConsumerState<HomeView> {
           ),
         ],
       ),
-      onPressed: locked
+      onPressed: sceneUnavailable
+          ? null
+          : locked
           ? () => unawaited(
               BaseNavigator.push(context, const XboardBalanceView()),
             )

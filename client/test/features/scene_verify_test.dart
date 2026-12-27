@@ -28,7 +28,7 @@ void main() {
       );
       expect(
         sceneProbeUrl(OverseasScenario.ai, AiApp.general),
-        'https://openrouter.ai',
+        'https://chatgpt.com',
       );
       expect(
         sceneProbeUrl(OverseasScenario.streaming, AiApp.general),

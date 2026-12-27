@@ -131,6 +131,9 @@ void main() {
 
     await tester.enterText(fields.at(0), 'a@example.com');
     await tester.enterText(fields.at(1), 'password123');
+    await tester.ensureVisible(find.byType(Checkbox));
+    await tester.tap(find.byType(Checkbox));
+    await tester.pump();
     await tester.tap(find.widgetWithText(FilledButton, '登录'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));

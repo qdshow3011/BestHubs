@@ -535,6 +535,17 @@ class XboardApiClient {
     );
   }
 
+  /// Scene availability targets issued by the server (v0.2.24):
+  /// {scenes: {general|work|ai: {urls: [...], min_pass: n}}}.
+  /// Null on any drift; the caller keeps the built-in list.
+  Future<Map<String, Object?>?> sceneTargets() async {
+    try {
+      return await _get('/api/v1/user/client/scene-targets');
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<XboardBootstrap> bootstrap() async {
     return XboardBootstrap.fromJson(
       await _get('/api/v1/user/client/bootstrap'),

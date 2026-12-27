@@ -1,4 +1,3 @@
-import 'package:shtong/common/app_flavor.dart';
 import 'package:shtong/common/zh_hant_text.dart';
 import 'package:shtong/enum/enum.dart';
 import 'package:shtong/models/models.dart';
@@ -14,10 +13,15 @@ import 'logic.dart';
 /// ([AiApp]) and optional [AiTask] preference.
 enum OverseasScenario { general, streaming, social, work, smart, global, ai }
 
-/// The scenes the UI offers, in display order.
-const sceneChoices = isPureVpnFlavor
-    ? [OverseasScenario.general, OverseasScenario.work]
-    : [OverseasScenario.general, OverseasScenario.work, OverseasScenario.ai];
+/// The scenes the UI offers, in display order. AI应用 is a node-pick
+/// scene in both flavors (v0.2.24): in the pure-VPN flavor it only
+/// filters/sorts nodes by real reachability to US top-model services;
+/// it adds no AI chat, model or store entry.
+const sceneChoices = [
+  OverseasScenario.general,
+  OverseasScenario.work,
+  OverseasScenario.ai,
+];
 
 /// Level-2 under AI 应用: which AI to use.
 enum AiApp { general, chatgpt, claude, muse, gemini }
@@ -97,12 +101,11 @@ extension OverseasScenarioInfo on OverseasScenario {
   static OverseasScenario fromStorageKey(String? key) {
     // Stored flat AI scenes from before the simplification land on AI 应用;
     // the app itself is recovered by AiAppNotifier from the same key.
-    if (isPureVpnFlavor && key == 'ai') return OverseasScenario.general;
     if (key == 'chatgpt' ||
         key == 'claude' ||
         key == 'muse' ||
         key == 'gemini') {
-      return isPureVpnFlavor ? OverseasScenario.general : OverseasScenario.ai;
+      return OverseasScenario.ai;
     }
     for (final scenario in OverseasScenario.values) {
       if (scenario.name == key) return scenario.canonical;

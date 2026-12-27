@@ -8,6 +8,7 @@ import 'package:shtong/providers/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'logic.dart';
+import 'scene_availability.dart';
 import 'scenario.dart';
 import 'scene_memory.dart';
 import 'scene_verify.dart';
@@ -179,7 +180,10 @@ class ScenePickNotifier extends Notifier<ScenePickState> {
       }
       if (remembered == null ||
           !remembered.usable ||
-          !memberNames.contains(remembered.name)) {
+          !memberNames.contains(remembered.name) ||
+          ref
+              .read(sceneAvailabilityProvider)
+              .isKnownUnavailable(remembered, target)) {
         // The remembered node was removed, went into maintenance, or is
         // not in the scene group: drop the memory, fall back to auto.
         ref.read(sceneNodeMemoryProvider.notifier).clear(target);
@@ -187,13 +191,16 @@ class ScenePickNotifier extends Notifier<ScenePickState> {
         remembered = null;
       }
     }
+    final availability = ref.read(sceneAvailabilityProvider);
     final ranked = [
       for (final node in rankScenarioNodes(
         catalog,
         target,
         demoted: ref.read(sceneVerifyProvider).demotedNames(),
       ))
-        if (memberNames.contains(node.name)) node,
+        if (memberNames.contains(node.name) &&
+            !availability.isKnownUnavailable(node, target))
+          node,
     ];
     if (group == null || (ranked.isEmpty && remembered == null)) {
       return fail(
@@ -210,6 +217,7 @@ class ScenePickNotifier extends Notifier<ScenePickState> {
         !sceneVerificationExpired(verifiedAt)) {
       ref.read(overseasScenarioProvider.notifier).select(target);
       _selectInGroup(group.name, group.type, remembered.name, startIfOff: true);
+      unawaited(ref.read(sceneAvailabilityProvider.notifier).sweep(target));
       if (stale()) return state;
       return state = ScenePickState(
         phase: ScenePickPhase.done,
@@ -260,6 +268,7 @@ class ScenePickNotifier extends Notifier<ScenePickState> {
     }
     verify.recordSuccess(node.name, at: result.verifiedAt);
     _selectInGroup(group.name, group.type, node.name, startIfOff: true);
+    unawaited(ref.read(sceneAvailabilityProvider.notifier).sweep(target));
     ref
         .read(sceneNodeMemoryProvider.notifier)
         .remember(
@@ -309,6 +318,21 @@ class ScenePickNotifier extends Notifier<ScenePickState> {
         app: effectiveApp,
         failure: ScenePickFailure.noEligible,
         detail: localizeZh('该节点已不在订阅中，请同步订阅后重试。'),
+      );
+    }
+    if (ref.read(sceneAvailabilityProvider).isKnownUnavailable(node, target)) {
+      // Logic-layer half of the grey-out (v0.2.24): a node proven
+      // unreachable for this scene (or region-excluded) cannot be
+      // hand-picked either; nothing switches, scene stays.
+      return state = ScenePickState(
+        phase: ScenePickPhase.failed,
+        scenario: target,
+        app: effectiveApp,
+        failure: ScenePickFailure.noEligible,
+        detail: localizeZh(
+          '节点「$nodeName」在当前场景下不可用（经节点探测场景目标未连通或地区排除），不能选择。请选可用节点，或切换场景后再选。',
+        ),
+        manual: true,
       );
     }
     if (!group.all.any((proxy) => proxy.name == nodeName)) {
