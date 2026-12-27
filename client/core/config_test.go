@@ -245,7 +245,7 @@ func TestUpdateConfigDecodesTheTunSettingsTheHostSends(t *testing.T) {
 	withCurrentConfig(t, &config.Config{General: &config.General{}, Controller: &config.Controller{}})
 	currentConfig.General.Tun.MTU = 1400
 	var params UpdateParams
-	payload := `{"tun":{"enable":true,"device":"Shtong","stack":"gvisor","auto-route":true,"mtu":9000}}`
+	payload := `{"tun":{"enable":true,"device":"Shtong","stack":"gvisor","auto-route":true,"mtu":1280}}`
 	if err := json.Unmarshal([]byte(payload), &params); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
@@ -257,8 +257,8 @@ func TestUpdateConfigDecodesTheTunSettingsTheHostSends(t *testing.T) {
 	if !tun.Enable || !tun.AutoRoute || tun.Device != "Shtong" || tun.Stack != constant.TunGvisor {
 		t.Errorf("Enable = %v, AutoRoute = %v, Device = %q, Stack = %v", tun.Enable, tun.AutoRoute, tun.Device, tun.Stack)
 	}
-	if tun.MTU != 1400 {
-		t.Errorf("MTU = %d, want the profile's value kept", tun.MTU)
+	if tun.MTU != 1280 {
+		t.Errorf("MTU = %d, want the host's 1280 applied", tun.MTU)
 	}
 }
 
