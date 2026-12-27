@@ -568,43 +568,48 @@ final class CoreChannel: NSObject {
                     return proto?.providerBundleIdentifier
                         == CoreChannel.providerBundleIdentifier
                 }
-                if ours.isEmpty {
-                    if let manager = self.manager {
-                        manager.connection.stopVPNTunnel()
-                        self.waitForStatus(
-                            [.disconnected, .invalid],
-                            timeout: 15
-                        ) { reached in result(reached) }
-                    } else {
-                        result(true)
-                    }
+                let targets = ours.isEmpty
+                    ? [self.manager].compactMap { $0 }
+                    : ours
+                if targets.isEmpty {
+                    result(true)
                     return
                 }
-                for candidate in ours {
+                // Clearing on-demand in memory alone leaves the saved
+                // rule in preferences, free to revive the tunnel.
+                let group = DispatchGroup()
+                for candidate in targets {
                     candidate.isOnDemandEnabled = false
                     candidate.onDemandRules = nil
-                    candidate.connection.stopVPNTunnel()
+                    group.enter()
+                    candidate.saveToPreferences { _ in group.leave() }
                 }
-                if let first = ours.first {
-                    self.adopt(first)
-                }
-                let deadline = Date().addingTimeInterval(15)
-                func check() {
-                    let settled = ours.allSatisfy {
-                        $0.connection.status == .disconnected
-                            || $0.connection.status == .invalid
+                group.notify(queue: .main) { [weak self] in
+                    guard let self = self else { return }
+                    for candidate in targets {
+                        candidate.connection.stopVPNTunnel()
                     }
-                    if settled {
-                        result(true)
-                    } else if Date() >= deadline {
-                        result(false)
-                    } else {
-                        DispatchQueue.main.asyncAfter(
-                            deadline: .now() + 0.25
-                        ) { check() }
+                    if let first = targets.first {
+                        self.adopt(first)
                     }
+                    let deadline = Date().addingTimeInterval(15)
+                    func check() {
+                        let settled = targets.allSatisfy {
+                            $0.connection.status == .disconnected
+                                || $0.connection.status == .invalid
+                        }
+                        if settled {
+                            result(true)
+                        } else if Date() >= deadline {
+                            result(false)
+                        } else {
+                            DispatchQueue.main.asyncAfter(
+                                deadline: .now() + 0.25
+                            ) { check() }
+                        }
+                    }
+                    check()
                 }
-                check()
             }
         }
     }
