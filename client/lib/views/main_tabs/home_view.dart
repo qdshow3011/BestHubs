@@ -670,11 +670,14 @@ class _HomeViewState extends ConsumerState<HomeView> {
     // (方案九第1项), so a connectivity test or node sync reorders the
     // rest around it without moving it.
     final availability = ref.watch(sceneAvailabilityProvider);
+    final inSubscription = [
+      for (final node in catalog)
+        if (node.inSubscription) node,
+    ];
+    // Core off / groups not loaded: show the panel node list
+    // (unknown, not greyed) instead of an empty list (v0.2.25).
     var nodes = sortNodesForScene(
-      [
-        for (final node in catalog)
-          if (node.inSubscription) node,
-      ],
+      inSubscription.isNotEmpty ? inSubscription : catalog,
       scenario,
       availability,
     );
@@ -714,6 +717,8 @@ class _HomeViewState extends ConsumerState<HomeView> {
             localizeZh(
               availability.sweeping
                   ? '正在经节点探测当前场景目标…'
+                  : inSubscription.isEmpty && catalog.isNotEmpty
+                  ? '未连接：先显示账号节点，点场景或打开连接后经节点探测排序。'
                   : '可用节点按经节点探测场景目标的延迟排序，不可用节点置灰不可选（探测结果缓存30分钟）',
             ),
           ),

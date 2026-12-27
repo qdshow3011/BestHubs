@@ -131,9 +131,9 @@ void main() {
 
     await tester.enterText(fields.at(0), 'a@example.com');
     await tester.enterText(fields.at(1), 'password123');
-    await tester.ensureVisible(find.byType(Checkbox));
-    await tester.tap(find.byType(Checkbox));
-    await tester.pump();
+    // No signing terms / agree checkbox on the startup auth page.
+    expect(find.byType(Checkbox), findsNothing);
+    expect(find.textContaining('签约'), findsNothing);
     await tester.tap(find.widgetWithText(FilledButton, '登录'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));

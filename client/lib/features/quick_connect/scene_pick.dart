@@ -117,6 +117,27 @@ class ScenePickNotifier extends Notifier<ScenePickState> {
     return started || ref.read(isStartProvider);
   }
 
+  /// Cold start (v0.2.25): groups only exist once the core runs the
+  /// subscription, so a scene tap on the startup page used to fail
+  /// "no eligible node" against an empty group list before anything
+  /// started the core. Start first, load groups, resync the account
+  /// once if they are still empty, and only then judge eligibility.
+  Future<bool> _ensureGroupsLoaded() async {
+    if (ref.read(groupsProvider).isNotEmpty &&
+        ref.read(coreStatusProvider) == CoreStatus.connected) {
+      return true;
+    }
+    if (!await _ensureRunning()) return false;
+    await ref.read(proxiesActionProvider.notifier).updateGroups();
+    if (ref.read(groupsProvider).isNotEmpty) return true;
+    try {
+      await ref.read(xboardProvider.notifier).syncAccount();
+    } catch (_) {}
+    await ref.read(setupActionProvider.notifier).applyProfile(force: true);
+    await ref.read(proxiesActionProvider.notifier).updateGroups();
+    return ref.read(groupsProvider).isNotEmpty;
+  }
+
   Future<ScenePickState> apply(
     OverseasScenario scenario, {
     AiApp? app,
@@ -153,6 +174,15 @@ class ScenePickNotifier extends Notifier<ScenePickState> {
       );
     }
 
+    final memories = await ref
+        .read(sceneNodeMemoryProvider.notifier)
+        .ensureLoaded();
+    if (stale()) return state;
+    if (!await _ensureGroupsLoaded()) {
+      if (stale()) return state;
+      return fail(ScenePickFailure.startFailed);
+    }
+    if (stale()) return state;
     final catalog = _catalog();
     final breakdown = sceneEligibilityBreakdown(catalog, target);
     final group = scenarioGroupFor(
@@ -160,10 +190,6 @@ class ScenePickNotifier extends Notifier<ScenePickState> {
       target,
       app: effectiveApp,
     );
-    final memories = await ref
-        .read(sceneNodeMemoryProvider.notifier)
-        .ensureLoaded();
-    if (stale()) return state;
     // The switch writes into the scene group, and the Core refuses a
     // node that is not a member of it ("proxy not exist"). Candidates
     // therefore come from the group's own members only: the catalog's
@@ -228,11 +254,6 @@ class ScenePickNotifier extends Notifier<ScenePickState> {
         manual: memory?.manual ?? false,
       );
     }
-    if (!await _ensureRunning()) {
-      if (stale()) return state;
-      return fail(ScenePickFailure.startFailed);
-    }
-    if (stale()) return state;
     ref.read(overseasScenarioProvider.notifier).select(target);
     // The remembered node probes first; a manual one is the only
     // candidate, because the auto pick must not override it.
@@ -311,13 +332,46 @@ class ScenePickNotifier extends Notifier<ScenePickState> {
       target,
       app: effectiveApp,
     );
-    if (node == null || group == null) {
+    if (node == null) {
       return state = ScenePickState(
         phase: ScenePickPhase.failed,
         scenario: target,
         app: effectiveApp,
         failure: ScenePickFailure.noEligible,
         detail: localizeZh('该节点已不在订阅中，请同步订阅后重试。'),
+      );
+    }
+    if (group == null) {
+      // Core off / groups not loaded yet (cold start): the pick is
+      // still the user's explicit choice. Record scene, focus and
+      // memory now; syncFocusSelection writes it into the group
+      // when the connection starts. Never start the tunnel here.
+      if (ref
+          .read(sceneAvailabilityProvider)
+          .isKnownUnavailable(node, target)) {
+        return state = ScenePickState(
+          phase: ScenePickPhase.failed,
+          scenario: target,
+          app: effectiveApp,
+          failure: ScenePickFailure.noEligible,
+          detail: localizeZh(
+            '节点「$nodeName」在当前场景下不可用（地区排除或维护中），不能选择。请选可用节点，或切换场景后再选。',
+          ),
+          manual: true,
+        );
+      }
+      ref.read(overseasScenarioProvider.notifier).select(target);
+      ref.read(focusedNodeProvider.notifier).focus(nodeName);
+      ref.read(proxyMarksProvider.notifier).recordRecent(nodeName);
+      ref
+          .read(sceneNodeMemoryProvider.notifier)
+          .remember(target, SceneNodeMemory(nodeName: nodeName, manual: true));
+      return state = ScenePickState(
+        phase: ScenePickPhase.done,
+        scenario: target,
+        app: effectiveApp,
+        nodeName: nodeName,
+        manual: true,
       );
     }
     if (ref.read(sceneAvailabilityProvider).isKnownUnavailable(node, target)) {

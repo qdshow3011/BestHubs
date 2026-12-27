@@ -53,17 +53,6 @@ FilledButton _disclaimerAgreeButton(WidgetTester tester) {
   );
 }
 
-String _noServiceStatement(WidgetTester tester) {
-  return tester
-      .element(find.byType(DisclaimerView))
-      .appLocalizations
-      .disclaimerNoServiceStatement;
-}
-
-TextButton _restateConfirmButton(WidgetTester tester) {
-  return tester.widget<TextButton>(find.widgetWithText(TextButton, 'Confirm'));
-}
-
 Future<void> _agreeAndRestate(WidgetTester tester) async {
   // v0.2.24: agree is one tap, no restatement dialog.
   await tester.tap(find.text('Agree'));
@@ -418,9 +407,7 @@ void main() {
     expect(await agreed, isTrue);
   });
 
-  testWidgets('agree shows no restatement dialog (v0.2.24)', (
-    tester,
-  ) async {
+  testWidgets('agree shows no restatement dialog (v0.2.24)', (tester) async {
     await _pumpHost(tester);
 
     final agreed = requestDisclaimerConsent();

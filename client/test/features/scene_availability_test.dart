@@ -114,6 +114,28 @@ void main() {
     expect(state.isKnownUnavailable(unknown, OverseasScenario.ai), isFalse);
   });
 
+  test('panel node before groups load is unknown, never grey (v0.2.25)', () {
+    const panelOnly = CatalogNode(name: 'jp-panel', region: 'JP');
+    expect(panelOnly.inSubscription, isFalse);
+    expect(regionPolicyVerdict(panelOnly, OverseasScenario.ai), isNull);
+    expect(
+      const SceneAvailabilityState()
+          .verdictFor(panelOnly, OverseasScenario.ai)
+          .availability,
+      SceneAvailability.unknown,
+    );
+    const maintenance = CatalogNode(
+      name: 'jp-maint',
+      groupName: 'main',
+      region: 'JP',
+      maintenance: true,
+    );
+    expect(
+      regionPolicyVerdict(maintenance, OverseasScenario.ai)?.reason,
+      'maintenance',
+    );
+  });
+
   test('stale verdict falls back to unknown, never grey', () {
     final target = node('us');
     final state = SceneAvailabilityState(

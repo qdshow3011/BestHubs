@@ -80,7 +80,11 @@ SceneNodeVerdict? regionPolicyVerdict(
   CatalogNode node,
   OverseasScenario scenario,
 ) {
-  if (!node.usable) {
+  // Only a real maintenance flag greys a node without probing. A
+  // panel node whose subscription group has not loaded yet (core
+  // off at cold start) is unknown, never "maintenance": greying the
+  // whole account list before connection hid every node (v0.2.25).
+  if (node.maintenance) {
     return const SceneNodeVerdict(
       availability: SceneAvailability.unavailable,
       reason: 'maintenance',
@@ -159,6 +163,7 @@ List<CatalogNode> sortNodesForScene(
 
 class SceneAvailabilityNotifier extends Notifier<SceneAvailabilityState> {
   var _generation = 0;
+  OverseasScenario? _sweepingScenario;
   DateTime? _targetsFetchedAt;
 
   @override
@@ -205,7 +210,9 @@ class SceneAvailabilityNotifier extends Notifier<SceneAvailabilityState> {
   Future<void> sweep(OverseasScenario scenario, {bool force = false}) async {
     final target = scenario.canonical;
     if (ref.read(coreStatusProvider) != CoreStatus.connected) return;
-    if (state.sweeping && !force) return;
+    // A scene switch supersedes a running sweep for another scene;
+    // only a duplicate sweep for the same scene is a no-op.
+    if (state.sweeping && _sweepingScenario == target && !force) return;
     final generation = ++_generation;
     await _refreshTargets();
     if (generation != _generation || !ref.mounted) return;
@@ -219,6 +226,7 @@ class SceneAvailabilityNotifier extends Notifier<SceneAvailabilityState> {
           node,
     ];
     if (candidates.isEmpty) return;
+    _sweepingScenario = target;
     state = SceneAvailabilityState(
       verdicts: state.verdicts,
       sweeping: true,
@@ -236,10 +244,26 @@ class SceneAvailabilityNotifier extends Notifier<SceneAvailabilityState> {
                 .timeout(sceneVerifyTimeout, onTimeout: () => null)
                 .catchError((Object _) => null),
         ]);
-        results[node.name] = evaluateSceneVerdict(
+        final verdict = evaluateSceneVerdict(
           delays: delays,
           minPass: targets.minPass,
         );
+        results[node.name] = verdict;
+        // Publish each verdict as it lands: waiting for all nodes
+        // left the list unsorted and apparently stuck for minutes.
+        if (ref.mounted && generation == _generation) {
+          state = SceneAvailabilityState(
+            verdicts: {
+              ...state.verdicts,
+              target.storageKey: {
+                ...?state.verdicts[target.storageKey],
+                node.name: verdict,
+              },
+            },
+            sweeping: true,
+            targetsOverride: state.targetsOverride,
+          );
+        }
       }
     }
 
@@ -248,6 +272,7 @@ class SceneAvailabilityNotifier extends Notifier<SceneAvailabilityState> {
         for (var i = 0; i < sceneAvailabilityConcurrency; i++) worker(),
       ]);
     } finally {
+      if (generation == _generation) _sweepingScenario = null;
       if (ref.mounted && generation == _generation) {
         state = SceneAvailabilityState(
           verdicts: {
