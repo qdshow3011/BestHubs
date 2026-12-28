@@ -74,7 +74,7 @@ void main() {
     );
   });
 
-  test('sort: available by probe delay, unknown, unavailable last', () {
+  test('sort: available by measured delay, unknown, unavailable last (v0.2.28)', () {
     final slow = node('slow', delayMs: 50);
     final fast = node('fast', delayMs: 900);
     final unknown = node('unknown', delayMs: 10);
@@ -107,7 +107,7 @@ void main() {
     );
     expect(
       [for (final item in sorted) item.name],
-      ['fast', 'slow', 'unknown', 'dead'],
+      ['slow', 'fast', 'unknown', 'dead'],
     );
     expect(state.isKnownUnavailable(dead, OverseasScenario.ai), isTrue);
     expect(state.isKnownUnavailable(fast, OverseasScenario.ai), isFalse);
@@ -206,8 +206,10 @@ void main() {
       ],
       ['fast-ok', 'slow-ok', 'unknown'],
     );
-    // Switching scene re-shows nodes supporting the new scene, in
-    // that scene's delay order; maint stays hidden everywhere.
+    // Switching scene re-shows nodes supporting the new scene;
+    // maint stays hidden everywhere. Order is by the measured node
+    // delay (v0.2.28 connectivity test), scene-available first:
+    // hk 5ms, dead 10ms, then unknown, then the slow pair.
     expect(
       [
         for (final item in visibleNodesForScene(
@@ -217,7 +219,7 @@ void main() {
         ))
           item.name,
       ],
-      ['dead', 'hk', 'unknown', 'fast-ok', 'slow-ok'],
+      ['hk', 'dead', 'unknown', 'fast-ok', 'slow-ok'],
     );
   });
 
@@ -233,6 +235,40 @@ void main() {
           item.name,
       ],
       ['a', 'b'],
+    );
+  });
+  test('fresh measured delay re-orders, failure last (v0.2.28)', () {
+    final now = DateTime.now();
+    SceneNodeVerdict ok(int probe) => SceneNodeVerdict(
+      availability: SceneAvailability.available,
+      probeDelayMs: probe,
+      passedTargets: 3,
+      totalTargets: 3,
+      checkedAt: now,
+    );
+    // Probe order would be a(50) b(100) c(200); after testing every
+    // node the measured delays are a=300, b=80, c=failed(-1).
+    final nodes = [
+      node('a', delayMs: 300),
+      node('b', delayMs: 80),
+      node('c', delayMs: -1),
+      node('d'),
+    ];
+    final state = SceneAvailabilityState(
+      verdicts: {
+        'ai': {'a': ok(50), 'b': ok(100), 'c': ok(200)},
+      },
+    );
+    expect(
+      [
+        for (final item in visibleNodesForScene(
+          nodes,
+          OverseasScenario.ai,
+          state,
+        ))
+          item.name,
+      ],
+      ['b', 'a', 'c', 'd'],
     );
   });
 }

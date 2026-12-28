@@ -202,13 +202,16 @@ class _HomeViewState extends ConsumerState<HomeView> {
       _testResults = [];
       _testStep = '1/2 ${l10n.homeConnectivityStepNode}';
     });
-    // The manual test also measures every node so the list reorders by
-    // fresh delay (plan6 item 5); with the connection off that would
-    // only stamp timeouts, so it runs only while connected.
-    if (ref.read(isStartProvider) &&
-        ref.read(coreStatusProvider) == CoreStatus.connected) {
-      unawaited(ref.read(proxiesActionProvider.notifier).testAllNodes());
-    }
+    // Every press measures every node and the list re-orders by the
+    // fresh delays, shortest first (v0.2.28). It runs alongside the
+    // selected-node probes and is awaited before the verdict, so the
+    // test is not "done" while node delays are still stale. With the
+    // core down each probe errors without stamping, so no fake
+    // timeouts land on the list.
+    final allNodesTest = ref
+        .read(proxiesActionProvider.notifier)
+        .testAllNodes()
+        .catchError((Object _) => 0);
     final probe = ref.read(proxiesActionProvider.notifier).probeProxy;
     final nodeDelay = await probe(
       proxyName: nodeName,
@@ -233,6 +236,9 @@ class _HomeViewState extends ConsumerState<HomeView> {
       timeout: const Duration(seconds: 5),
     );
     if (stale()) return;
+    setState(() => _testStep = localizeZh('正在测试全部节点延迟…'));
+    final testedCount = await allNodesTest;
+    if (stale()) return;
     setState(() {
       _testing = false;
       _testStep = null;
@@ -244,6 +250,8 @@ class _HomeViewState extends ConsumerState<HomeView> {
               : l10n.homeConnectivityOverseasOk('$overseasDelay'),
           ok: overseasDelay != null,
         ),
+        if (testedCount > 0)
+          (text: localizeZh('已测试全部 $testedCount 个节点，列表已按延迟从短到长排序'), ok: true),
       ];
     });
   }
@@ -659,7 +667,6 @@ class _HomeViewState extends ConsumerState<HomeView> {
       marks: ref.watch(proxyMarksProvider),
     );
     final availability = ref.watch(sceneAvailabilityProvider);
-    final hasSubscription = catalog.any((node) => node.inSubscription);
     // Only nodes supporting the current scene are shown, in delay
     // order (v0.2.27): known-unsupported nodes are hidden, not
     // greyed, and switching scene re-filters against that scene's
@@ -680,18 +687,6 @@ class _HomeViewState extends ConsumerState<HomeView> {
     return generateSection(
       title: l10n.homeAllNodes,
       items: [
-        DecorationListItem(
-          leading: const GlyphIcon(AppGlyphs.target),
-          title: Text(
-            localizeZh(
-              availability.sweeping
-                  ? '正在经节点探测当前场景目标…不支持当前场景的节点将隐藏。'
-                  : !hasSubscription && catalog.isNotEmpty
-                  ? '未连接：先显示账号节点，连接后经节点探测，只保留支持当前场景的节点并按延迟排序。'
-                  : '只显示支持当前场景的节点，按延迟从短到长排列；不支持的节点已隐藏，换场景后按新场景展现（探测结果缓存30分钟）。',
-            ),
-          ),
-        ),
         FormRow(
           title: l10n.search,
           trailing: FormRowTextField(

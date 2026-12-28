@@ -152,8 +152,12 @@ List<CatalogNode> sortNodesForScene(
     final vb = availability.verdictFor(b.$2, scenario);
     final byRank = rank(va.availability).compareTo(rank(vb.availability));
     if (byRank != 0) return byRank;
-    final da = va.probeDelayMs ?? a.$2.delayMs ?? 1 << 30;
-    final db = vb.probeDelayMs ?? b.$2.delayMs ?? 1 << 30;
+    // The measured node delay (connectivity test) is the sort key;
+    // the scene probe delay only stands in before any measurement,
+    // so re-testing every node re-orders the list by the fresh
+    // delays, shortest first, failures last (v0.2.28).
+    final da = a.$2.delayMs ?? va.probeDelayMs ?? 1 << 30;
+    final db = b.$2.delayMs ?? vb.probeDelayMs ?? 1 << 30;
     final byDelay = (da < 0 ? 1 << 29 : da).compareTo(db < 0 ? 1 << 29 : db);
     if (byDelay != 0) return byDelay;
     return a.$1.compareTo(b.$1);

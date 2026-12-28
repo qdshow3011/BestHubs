@@ -52,7 +52,7 @@ class ProxiesAction extends _$ProxiesAction {
 
   Timer? _autoDelayTestTimer;
 
-  var _allNodesTesting = false;
+  Future<int>? _allNodesTestFuture;
 
   static const autoDelayTestInterval = Duration(minutes: 10);
 
@@ -327,15 +327,30 @@ class ProxiesAction extends _$ProxiesAction {
   /// automatic run only fires in the foreground with the connection up
   /// and no other delay test in flight, so it never disturbs the current
   /// connection or piles onto a manual run.
-  Future<void> testAllNodes({bool automatic = false}) async {
-    if (_allNodesTesting) return;
+  /// Returns how many nodes were tested. A manual press while a run
+  /// is already in flight joins that run instead of silently doing
+  /// nothing, so every press ends with fresh delays for every node
+  /// and the home list re-sorted by them (v0.2.28).
+  Future<int> testAllNodes({bool automatic = false}) {
+    final inFlight = _allNodesTestFuture;
+    if (inFlight != null) return inFlight;
     if (automatic &&
         (!ref.read(appVisibleProvider) ||
             !_switchReady ||
             _delayTestJobs.isNotEmpty ||
             ref.read(pendingDelayTestsProvider).isNotEmpty)) {
-      return;
+      return Future.value(0);
     }
+    final future = _testAllNodes();
+    _allNodesTestFuture = future;
+    return future.whenComplete(() {
+      if (identical(_allNodesTestFuture, future)) {
+        _allNodesTestFuture = null;
+      }
+    });
+  }
+
+  Future<int> _testAllNodes() async {
     final seen = <String>{};
     final proxies = <Proxy>[];
     for (final group in ref.read(groupsProvider)) {
@@ -364,13 +379,9 @@ class ProxiesAction extends _$ProxiesAction {
         proxies.add(proxy);
       }
     }
-    if (proxies.isEmpty) return;
-    _allNodesTesting = true;
-    try {
-      await delayTest(proxies);
-    } finally {
-      _allNodesTesting = false;
-    }
+    if (proxies.isEmpty) return 0;
+    await delayTest(proxies);
+    return proxies.length;
   }
 
   Future<void> updateProvider(
@@ -635,6 +646,18 @@ class ProxiesAction extends _$ProxiesAction {
     } catch (error) {
       if (error is CoreMethodException && error.isCoreUnavailable) {
         job.cancelled = true;
+      } else if (!job.cancelled) {
+        // A failed probe stamps the failure state (-1) so the node
+        // shows as failed and sorts behind every measured node,
+        // instead of keeping a stale delay (v0.2.28).
+        setDelay(Delay(name: target.proxyName, url: target.testUrl, value: -1));
+        job.results.add(
+          LatencyTestResult(
+            proxyName: target.proxyName,
+            delayMs: -1,
+            testedAt: DateTime.now(),
+          ),
+        );
       }
       commonPrint.log(
         'Delay test failed for ${target.proxyName}: $error',

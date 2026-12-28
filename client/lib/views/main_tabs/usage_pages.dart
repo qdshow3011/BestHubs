@@ -14,6 +14,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'stats_logic.dart';
 
+/// Data-page block rows: the left-hand text (row title/subtitle) is
+/// two sizes smaller than the list default (title 17->15, subtitle
+/// 15->13); the right-hand values and page/section titles keep their
+/// size (v0.2.28).
+Text _leftTitle(BuildContext context, String text) =>
+    Text(text, style: AppTextStyle.custom(context, size: 15, leading: 20));
+
+Text _leftSubtitle(BuildContext context, String text) => Text(
+  text,
+  style: AppTextStyle.custom(
+    context,
+    size: 13,
+    leading: 18,
+  ).copyWith(color: context.colorScheme.onSurfaceVariant),
+);
+
 /// Range picker shared by every daily statistic: all four ranges
 /// （近5天/近30天/本月/自定义） flat, five days by default.
 class StatsRangeBar extends StatelessWidget {
@@ -185,19 +201,22 @@ class _VpnTrafficViewState extends ConsumerState<VpnTrafficView> {
             items: [
               if (usage == null)
                 DecorationListItem(
-                  title: Text(state.vpnUsageError ?? l10n.loading),
+                  title: _leftTitle(
+                    context,
+                    state.vpnUsageError ?? l10n.loading,
+                  ),
                 )
               else ...[
                 DecorationListItem(
-                  title: Text(l10n.xboardVpnUsageToday),
+                  title: _leftTitle(context, l10n.xboardVpnUsageToday),
                   trailing: Text(formatBytes(usage.today)),
                 ),
                 DecorationListItem(
-                  title: Text(l10n.xboardVpnUsageMonth),
+                  title: _leftTitle(context, l10n.xboardVpnUsageMonth),
                   trailing: Text(formatBytes(usage.month)),
                 ),
                 DecorationListItem(
-                  title: Text(l10n.xboardVpnUsageRemaining),
+                  title: _leftTitle(context, l10n.xboardVpnUsageRemaining),
                   trailing: Text(
                     usage.unlimited
                         ? l10n.xboardVpnUsageUnlimited
@@ -206,7 +225,7 @@ class _VpnTrafficViewState extends ConsumerState<VpnTrafficView> {
                 ),
                 for (final day in daily.reversed)
                   DecorationListItem(
-                    title: Text(day.date),
+                    title: _leftTitle(context, day.date),
                     trailing: Text(
                       day.hasSplit
                           ? '↑ ${formatBytes(day.upload ?? 0)}  '
@@ -216,7 +235,7 @@ class _VpnTrafficViewState extends ConsumerState<VpnTrafficView> {
                   ),
                 DecorationListItem(
                   leading: const GlyphIcon(AppGlyphs.export),
-                  title: Text(l10n.usageExportCsv),
+                  title: _leftTitle(context, l10n.usageExportCsv),
                   onPressed: () => unawaited(
                     dialogs.copy(
                       statsCsv(
@@ -237,15 +256,16 @@ class _VpnTrafficViewState extends ConsumerState<VpnTrafficView> {
               title: localizeZh('计费'),
               items: [
                 DecorationListItem(
-                  title: Text(
+                  title: _leftTitle(
+                    context,
                     localizeZh(xboardTrafficPriceLine(state.pricing)),
                   ),
-                  subtitle: Text(localizeZh('价格只影响新扣费')),
+                  subtitle: _leftSubtitle(context, localizeZh('价格只影响新扣费')),
                 ),
                 ListItem.open(
                   leading: const GlyphIcon(AppGlyphs.exchanges),
-                  title: Text(l10n.mineBilling),
-                  subtitle: Text(localizeZh('扣费流水逐笔可查')),
+                  title: _leftTitle(context, l10n.mineBilling),
+                  subtitle: _leftSubtitle(context, localizeZh('扣费流水逐笔可查')),
                   widget: const XboardBillingView(),
                 ),
               ],
@@ -256,8 +276,8 @@ class _VpnTrafficViewState extends ConsumerState<VpnTrafficView> {
               items: [
                 for (final node in byNode.nodes)
                   DecorationListItem(
-                    title: Text(node.name),
-                    subtitle: Text(node.type),
+                    title: _leftTitle(context, node.name),
+                    subtitle: _leftSubtitle(context, node.type),
                     trailing: Text(formatBytes(node.total)),
                   ),
               ],
@@ -378,17 +398,20 @@ class _OverallUsageViewState extends ConsumerState<OverallUsageView> {
             items: [
               DecorationListItem(
                 leading: const GlyphIcon(AppGlyphs.dataUsage),
-                title: Text(l10n.overallUsageDesc),
-                subtitle: Text(
+                title: _leftTitle(context, l10n.overallUsageDesc),
+                subtitle: _leftSubtitle(
+                  context,
                   '${l10n.configVpnTraffic}: ${formatBytes(vpnTotal)} · '
                   'Token: $aiTokens · ${formatCnyCents(aiCost)}',
                 ),
               ),
-              if (_error != null) DecorationListItem(title: Text(_error!)),
+              if (_error != null)
+                DecorationListItem(title: _leftTitle(context, _error!)),
               for (final date in dates.reversed)
                 DecorationListItem(
-                  title: Text(date),
-                  subtitle: Text(
+                  title: _leftTitle(context, date),
+                  subtitle: _leftSubtitle(
+                    context,
                     '${l10n.configVpnTraffic} '
                     '${formatBytes(vpnByDate[date] ?? 0)} · '
                     'Token ${aiByDate[date] ?? 0}',
@@ -396,7 +419,7 @@ class _OverallUsageViewState extends ConsumerState<OverallUsageView> {
                 ),
               DecorationListItem(
                 leading: const GlyphIcon(AppGlyphs.export),
-                title: Text(l10n.usageExportCsv),
+                title: _leftTitle(context, l10n.usageExportCsv),
                 onPressed: () => unawaited(
                   dialogs.copy(
                     statsCsv(
@@ -417,7 +440,10 @@ class _OverallUsageViewState extends ConsumerState<OverallUsageView> {
               items: [
                 for (final slice in _ai!.byModel)
                   DecorationListItem(
-                    title: Text(slice.label.isEmpty ? slice.key : slice.label),
+                    title: _leftTitle(
+                      context,
+                      slice.label.isEmpty ? slice.key : slice.label,
+                    ),
                     trailing: Text('${slice.sharePercent.toStringAsFixed(1)}%'),
                   ),
               ],
