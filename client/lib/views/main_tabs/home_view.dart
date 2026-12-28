@@ -186,12 +186,10 @@ class _HomeViewState extends ConsumerState<HomeView> {
   Future<void> _connectivityTest(String? nodeName) async {
     if (_testing) return;
     final l10n = context.appLocalizations;
-    if (nodeName == null || nodeName.isEmpty) {
-      setState(
-        () => _testResults = [(text: l10n.homeConnectivityNoNode, ok: false)],
-      );
-      return;
-    }
+    // No selected node still measures every node (v0.2.29): the press
+    // always refreshes all delays and the sort order; only the
+    // selected-node probes below are skipped.
+    final hasNode = nodeName != null && nodeName.isNotEmpty;
     final generation = ++_testGeneration;
     bool stale() => generation != _testGeneration || !mounted;
     String failureReason() => ref.read(isStartProvider)
@@ -213,29 +211,33 @@ class _HomeViewState extends ConsumerState<HomeView> {
         .testAllNodes()
         .catchError((Object _) => 0);
     final probe = ref.read(proxiesActionProvider.notifier).probeProxy;
-    final nodeDelay = await probe(
-      proxyName: nodeName,
-      testUrl: defaultTestUrl,
-      timeout: const Duration(seconds: 5),
-    );
-    if (stale()) return;
-    setState(() {
-      _testResults = [
-        (
-          text: nodeDelay == null
-              ? l10n.homeConnectivityNodeFail(nodeName, failureReason())
-              : l10n.homeConnectivityNodeOk(nodeName, '$nodeDelay'),
-          ok: nodeDelay != null,
-        ),
-      ];
-      _testStep = '2/2 ${l10n.homeConnectivityStepOverseas}';
-    });
-    final overseasDelay = await probe(
-      proxyName: nodeName,
-      testUrl: 'https://www.google.com',
-      timeout: const Duration(seconds: 5),
-    );
-    if (stale()) return;
+    int? nodeDelay;
+    int? overseasDelay;
+    if (hasNode) {
+      nodeDelay = await probe(
+        proxyName: nodeName,
+        testUrl: defaultTestUrl,
+        timeout: const Duration(seconds: 5),
+      );
+      if (stale()) return;
+      setState(() {
+        _testResults = [
+          (
+            text: nodeDelay == null
+                ? l10n.homeConnectivityNodeFail(nodeName, failureReason())
+                : l10n.homeConnectivityNodeOk(nodeName, '$nodeDelay'),
+            ok: nodeDelay != null,
+          ),
+        ];
+        _testStep = '2/2 ${l10n.homeConnectivityStepOverseas}';
+      });
+      overseasDelay = await probe(
+        proxyName: nodeName,
+        testUrl: 'https://www.google.com',
+        timeout: const Duration(seconds: 5),
+      );
+      if (stale()) return;
+    }
     setState(() => _testStep = localizeZh('正在测试全部节点延迟…'));
     final testedCount = await allNodesTest;
     if (stale()) return;
@@ -243,15 +245,19 @@ class _HomeViewState extends ConsumerState<HomeView> {
       _testing = false;
       _testStep = null;
       _testResults = [
+        if (!hasNode) (text: l10n.homeConnectivityNoNode, ok: false),
         ..._testResults,
-        (
-          text: overseasDelay == null
-              ? l10n.homeConnectivityOverseasFail(failureReason())
-              : l10n.homeConnectivityOverseasOk('$overseasDelay'),
-          ok: overseasDelay != null,
-        ),
+        if (hasNode)
+          (
+            text: overseasDelay == null
+                ? l10n.homeConnectivityOverseasFail(failureReason())
+                : l10n.homeConnectivityOverseasOk('$overseasDelay'),
+            ok: overseasDelay != null,
+          ),
         if (testedCount > 0)
-          (text: localizeZh('已测试全部 $testedCount 个节点，列表已按延迟从短到长排序'), ok: true),
+          (text: localizeZh('已测试全部 $testedCount 个节点，列表已按延迟从短到长排序'), ok: true)
+        else if (!hasNode)
+          (text: localizeZh('已测试全部节点，暂无可用延迟数据'), ok: false),
       ];
     });
   }
