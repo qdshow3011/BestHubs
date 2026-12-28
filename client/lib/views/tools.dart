@@ -8,6 +8,7 @@ import 'package:shtong/features/xboard/state.dart';
 import 'package:shtong/l10n/l10n.dart';
 import 'package:shtong/models/models.dart';
 import 'package:shtong/providers/providers.dart';
+import 'package:shtong/state.dart';
 import 'package:shtong/ui/icons/icons.dart';
 import 'package:shtong/views/about.dart';
 import 'package:shtong/views/access.dart';
@@ -191,8 +192,13 @@ class _ToolViewState extends ConsumerState<ToolsView> {
                 l10n.xboardLogout,
                 style: TextStyle(color: context.colorScheme.error),
               ),
-              onPressed: () =>
-                  unawaited(ref.read(xboardProvider.notifier).logout()),
+              onPressed: () => unawaited(
+                globalState.safeRun(
+                  () => ref.read(xboardProvider.notifier).logout(),
+                  silence: false,
+                  title: l10n.xboardLogout,
+                ),
+              ),
             ),
           ],
         ),

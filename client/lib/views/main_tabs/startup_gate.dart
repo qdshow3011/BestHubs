@@ -49,6 +49,22 @@ class _StartupGateState extends ConsumerState<StartupGate> {
   @override
   void initState() {
     super.initState();
+    // Logout (v0.2.30) lands back on the login/startup page: the
+    // gate only ran at cold start before, so a mid-session logout
+    // stayed on the home shell with a dead session.
+    ref.listenManual(xboardProvider.select((state) => state.authed), (
+      previous,
+      next,
+    ) {
+      if (previous == true &&
+          !next &&
+          isPureVpnFlavor &&
+          StartupGate.enabled &&
+          mounted &&
+          _phase == _StartupPhase.done) {
+        setState(() => _phase = _StartupPhase.auth);
+      }
+    });
     if (StartupGate.enabled) unawaited(_check());
   }
 

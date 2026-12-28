@@ -12,6 +12,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:shtong/features/quick_connect/auto_connect.dart';
 import 'package:shtong/features/quick_connect/logic.dart';
 
 import 'balance_view.dart';
@@ -91,18 +92,23 @@ class _XboardAccountView extends ConsumerWidget {
                 _ => appLocalizations.accountStatusActive,
               }),
             ),
-            if (state.balanceInfo != null || userInfo != null)
+            if (state.balanceInfo != null || userInfo != null) ...[
               DecorationListItem(
                 leading: const GlyphIcon(AppGlyphs.addCircle),
-                title: Text(appLocalizations.mineBalanceRecharge),
-                subtitle: Text(appLocalizations.xboardBalance),
+                title: Text(appLocalizations.xboardBalance),
                 trailing: Text(
                   formatCents(state.balanceInfo?.balance ?? userInfo!.balance),
                 ),
+              ),
+              DecorationListItem(
+                leading: const GlyphIcon(AppGlyphs.addCircle),
+                title: Text(appLocalizations.mineBalanceRecharge),
+                trailing: const GlyphIcon(AppGlyphs.chevronForward),
                 onPressed: () {
                   BaseNavigator.push(context, const XboardBalanceView());
                 },
               ),
+            ],
             if (userInfo != null && userInfo.commissionBalance > 0)
               DecorationListItem(
                 title: Text(appLocalizations.xboardCommissionBalance),
@@ -156,6 +162,37 @@ class _XboardAccountView extends ConsumerWidget {
                         ),
                       );
                     },
+            ),
+          ],
+        ),
+        generateSection(
+          items: [
+            DecorationListItem(
+              leading: const GlyphIcon(AppGlyphs.close),
+              title: Text(
+                appLocalizations.xboardLogout,
+                style: TextStyle(color: context.colorScheme.error),
+              ),
+              onPressed: () {
+                ref.read(autoConnectProvider.notifier).markManualDisconnect();
+                unawaited(
+                  globalState
+                      .safeRun(
+                        () => notifier.logout(),
+                        silence: false,
+                        title: appLocalizations.xboardLogout,
+                      )
+                      .then((_) {
+                        if (!ref.read(xboardProvider).authed &&
+                            context.mounted) {
+                          final navigator = Navigator.of(context);
+                          if (navigator.canPop()) {
+                            navigator.popUntil((route) => route.isFirst);
+                          }
+                        }
+                      }),
+                );
+              },
             ),
           ],
         ),

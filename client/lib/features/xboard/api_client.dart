@@ -779,7 +779,7 @@ class XboardApiClient {
     return (await getPaymentMethodsResult()).methods;
   }
 
-  /// Support tickets (工单/联系客服) on the panel's ticket API; the
+  /// Support tickets (工单) on the panel's ticket API; the
   /// existing login token rides in [_authHeaders] like every user call.
   /// List and detail shapes vary (bare list, {tickets: [...]},
   /// paginator {data: [...]}, {ticket: {...}}), so both parse loosely.

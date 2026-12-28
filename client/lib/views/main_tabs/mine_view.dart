@@ -11,6 +11,7 @@ import 'package:shtong/features/xboard/models.dart';
 import 'package:shtong/features/xboard/state.dart';
 import 'package:shtong/features/xboard/tickets_view.dart';
 import 'package:shtong/features/xboard/view.dart';
+import 'package:shtong/state.dart';
 import 'package:shtong/ui/icons/icons.dart';
 import 'package:shtong/views/tools.dart';
 
@@ -147,8 +148,18 @@ class _MineViewState extends ConsumerState<MineView> {
                     l10n.xboardLogout,
                     style: TextStyle(color: context.colorScheme.error),
                   ),
-                  onPressed: () =>
-                      unawaited(ref.read(xboardProvider.notifier).logout()),
+                  onPressed: () {
+                    ref
+                        .read(autoConnectProvider.notifier)
+                        .markManualDisconnect();
+                    unawaited(
+                      globalState.safeRun(
+                        () => ref.read(xboardProvider.notifier).logout(),
+                        silence: false,
+                        title: l10n.xboardLogout,
+                      ),
+                    );
+                  },
                 ),
             ],
           ),

@@ -192,9 +192,6 @@ class _HomeViewState extends ConsumerState<HomeView> {
     final hasNode = nodeName != null && nodeName.isNotEmpty;
     final generation = ++_testGeneration;
     bool stale() => generation != _testGeneration || !mounted;
-    String failureReason() => ref.read(isStartProvider)
-        ? l10n.homeConnectivityReasonTimeout
-        : l10n.homeConnectivityReasonNotConnected;
     setState(() {
       _testing = true;
       _testResults = [];
@@ -211,27 +208,19 @@ class _HomeViewState extends ConsumerState<HomeView> {
         .testAllNodes()
         .catchError((Object _) => 0);
     final probe = ref.read(proxiesActionProvider.notifier).probeProxy;
-    int? nodeDelay;
-    int? overseasDelay;
     if (hasNode) {
-      nodeDelay = await probe(
+      await probe(
         proxyName: nodeName,
         testUrl: defaultTestUrl,
         timeout: const Duration(seconds: 5),
       );
       if (stale()) return;
+      // No per-node delay line is shown any more (v0.2.30); the
+      // completion note below is the whole verdict.
       setState(() {
-        _testResults = [
-          (
-            text: nodeDelay == null
-                ? l10n.homeConnectivityNodeFail(nodeName, failureReason())
-                : l10n.homeConnectivityNodeOk(nodeName, '$nodeDelay'),
-            ok: nodeDelay != null,
-          ),
-        ];
         _testStep = '2/2 ${l10n.homeConnectivityStepOverseas}';
       });
-      overseasDelay = await probe(
+      await probe(
         proxyName: nodeName,
         testUrl: 'https://www.google.com',
         timeout: const Duration(seconds: 5),
@@ -244,19 +233,13 @@ class _HomeViewState extends ConsumerState<HomeView> {
     setState(() {
       _testing = false;
       _testStep = null;
+      // Completion note only (v0.2.30): no specific node's delay,
+      // just how many nodes were tested and that the list is now
+      // sorted shortest-delay first.
       _testResults = [
-        if (!hasNode) (text: l10n.homeConnectivityNoNode, ok: false),
-        ..._testResults,
-        if (hasNode)
-          (
-            text: overseasDelay == null
-                ? l10n.homeConnectivityOverseasFail(failureReason())
-                : l10n.homeConnectivityOverseasOk('$overseasDelay'),
-            ok: overseasDelay != null,
-          ),
         if (testedCount > 0)
           (text: localizeZh('已测试全部 $testedCount 个节点，列表已按延迟从短到长排序'), ok: true)
-        else if (!hasNode)
+        else
           (text: localizeZh('已测试全部节点，暂无可用延迟数据'), ok: false),
       ];
     });

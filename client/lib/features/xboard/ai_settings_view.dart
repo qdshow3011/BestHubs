@@ -5,6 +5,7 @@ import 'package:shtong/l10n/l10n.dart';
 import 'package:shtong/features/form/form.dart';
 import 'package:shtong/models/models.dart';
 import 'package:shtong/providers/providers.dart';
+import 'package:shtong/state.dart';
 import 'package:shtong/ui/icons/icons.dart';
 import 'package:shtong/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
@@ -201,7 +202,13 @@ class _AiSettingsViewState extends ConsumerState<AiSettingsView> {
                                 ),
                               ),
                               onPressed: () => unawaited(
-                                ref.read(xboardProvider.notifier).logout(),
+                                globalState.safeRun(
+                                  () => ref
+                                      .read(xboardProvider.notifier)
+                                      .logout(),
+                                  silence: false,
+                                  title: l10n.xboardLogout,
+                                ),
                               ),
                             ),
                           ],

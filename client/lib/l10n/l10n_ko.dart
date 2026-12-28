@@ -4425,7 +4425,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get xboardNodesEmpty => 'No nodes yet — sync and try again.';
 
   @override
-  String get xboardTickets => 'Tickets / Support';
+  String get xboardTickets => 'Tickets';
 
   @override
   String get xboardTicketNew => 'New ticket';
@@ -6288,7 +6288,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get mineAccount => '계정';
 
   @override
-  String get mineBalanceRecharge => '잔액 충전';
+  String get mineBalanceRecharge => '충전';
 
   @override
   String get mineBilling => '청구 내역';

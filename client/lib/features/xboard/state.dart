@@ -378,7 +378,30 @@ class Xboard extends _$Xboard {
     return result.isEmpty ? null : result;
   }
 
+  /// Logout is substantive (v0.2.30): the VPN really stops first
+  /// (the v0.2.22 stop path, never a fake exit — a stop failure
+  /// aborts the logout with the session intact), then the account
+  /// subscription profile is deleted so its nodes/config do not
+  /// outlive the session, and only then is the session cleared.
+  /// The startup gate watches `authed` and returns to the login
+  /// page on the true-to-false transition.
   Future<void> logout() async {
+    final subscribeUrl = state.subscribe?.subscribeUrl ?? '';
+    if (ref.read(isStartProvider) ||
+        ref.read(coreStatusProvider) == CoreStatus.connected) {
+      await ref.read(setupActionProvider.notifier).setRunning(false);
+    }
+    if (subscribeUrl.isNotEmpty) {
+      final profiles = ref.read(profilesProvider);
+      for (final profile in profiles) {
+        if (profile.type == ProfileType.url &&
+            sameSubscribeUrl(profile.url, subscribeUrl)) {
+          await ref
+              .read(profilesActionProvider.notifier)
+              .deleteProfile(profile.id);
+        }
+      }
+    }
     await Preferences().clearXboardAuth();
     _authData = null;
     _dropClient();

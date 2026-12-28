@@ -13,7 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'models.dart';
 import 'state.dart';
 
-/// 工单/联系客服: submit a ticket, list mine, read the support
+/// 工单: submit a ticket, list mine, read the support
 /// replies in the detail and follow up (追问) there.
 class XboardTicketsView extends ConsumerStatefulWidget {
   const XboardTicketsView({super.key});

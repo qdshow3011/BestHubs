@@ -4297,7 +4297,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get xboardNodesEmpty => '暂无节点，请同步后重试。';
 
   @override
-  String get xboardTickets => '工单/联系客服';
+  String get xboardTickets => '工单';
 
   @override
   String get xboardTicketNew => '新建工单';
@@ -6108,7 +6108,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mineAccount => '账号';
 
   @override
-  String get mineBalanceRecharge => '余额充值';
+  String get mineBalanceRecharge => '充值';
 
   @override
   String get mineBilling => '账单';
@@ -10494,7 +10494,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get xboardNodesEmpty => '暫無節點，請同步後重試。';
 
   @override
-  String get xboardTickets => '工單/聯絡客服';
+  String get xboardTickets => '工單';
 
   @override
   String get xboardTicketNew => '新增工單';
@@ -12305,7 +12305,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get mineAccount => '賬戶';
 
   @override
-  String get mineBalanceRecharge => '餘額增值';
+  String get mineBalanceRecharge => '增值';
 
   @override
   String get mineBilling => '賬單';

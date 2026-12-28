@@ -4551,7 +4551,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get xboardNodesEmpty => 'No nodes yet — sync and try again.';
 
   @override
-  String get xboardTickets => 'Tickets / Support';
+  String get xboardTickets => 'Tickets';
 
   @override
   String get xboardTicketNew => 'New ticket';
@@ -6451,7 +6451,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get mineAccount => 'Аккаунт';
 
   @override
-  String get mineBalanceRecharge => 'Баланс и пополнение';
+  String get mineBalanceRecharge => 'Пополнение';
 
   @override
   String get mineBilling => 'Счета';

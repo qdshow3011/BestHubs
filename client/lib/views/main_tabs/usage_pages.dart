@@ -30,6 +30,18 @@ Text _leftSubtitle(BuildContext context, String text) => Text(
   ).copyWith(color: context.colorScheme.onSurfaceVariant),
 );
 
+/// Node rows (v0.2.30): name and protocol (vless/trojan) share one
+/// line — the protocol no longer drops to a subtitle line — at one
+/// size below the left-title size (15 -> 14); long names truncate
+/// with an ellipsis instead of wrapping or overflowing.
+Text _nodeLine(BuildContext context, String name, String type) => Text(
+  type.isEmpty ? name : '$name · $type',
+  maxLines: 1,
+  softWrap: false,
+  overflow: TextOverflow.ellipsis,
+  style: AppTextStyle.custom(context, size: 14, leading: 19),
+);
+
 /// Range picker shared by every daily statistic: all four ranges
 /// （近5天/近30天/本月/自定义） flat, five days by default.
 class StatsRangeBar extends StatelessWidget {
@@ -276,8 +288,7 @@ class _VpnTrafficViewState extends ConsumerState<VpnTrafficView> {
               items: [
                 for (final node in byNode.nodes)
                   DecorationListItem(
-                    title: _leftTitle(context, node.name),
-                    subtitle: _leftSubtitle(context, node.type),
+                    title: _nodeLine(context, node.name, node.type),
                     trailing: Text(formatBytes(node.total)),
                   ),
               ],
