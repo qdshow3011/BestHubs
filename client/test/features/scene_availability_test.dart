@@ -74,45 +74,48 @@ void main() {
     );
   });
 
-  test('sort: available by measured delay, unknown, unavailable last (v0.2.28)', () {
-    final slow = node('slow', delayMs: 50);
-    final fast = node('fast', delayMs: 900);
-    final unknown = node('unknown', delayMs: 10);
-    final dead = node('dead', region: 'HK', delayMs: 5);
-    final now = DateTime.now();
-    final state = SceneAvailabilityState(
-      verdicts: {
-        'ai': {
-          'slow': SceneNodeVerdict(
-            availability: SceneAvailability.available,
-            probeDelayMs: 400,
-            passedTargets: 3,
-            totalTargets: 3,
-            checkedAt: now,
-          ),
-          'fast': SceneNodeVerdict(
-            availability: SceneAvailability.available,
-            probeDelayMs: 100,
-            passedTargets: 2,
-            totalTargets: 3,
-            checkedAt: now,
-          ),
+  test(
+    'sort: available by measured delay, unknown, unavailable last (v0.2.28)',
+    () {
+      final slow = node('slow', delayMs: 50);
+      final fast = node('fast', delayMs: 900);
+      final unknown = node('unknown', delayMs: 10);
+      final dead = node('dead', region: 'HK', delayMs: 5);
+      final now = DateTime.now();
+      final state = SceneAvailabilityState(
+        verdicts: {
+          'ai': {
+            'slow': SceneNodeVerdict(
+              availability: SceneAvailability.available,
+              probeDelayMs: 400,
+              passedTargets: 3,
+              totalTargets: 3,
+              checkedAt: now,
+            ),
+            'fast': SceneNodeVerdict(
+              availability: SceneAvailability.available,
+              probeDelayMs: 100,
+              passedTargets: 2,
+              totalTargets: 3,
+              checkedAt: now,
+            ),
+          },
         },
-      },
-    );
-    final sorted = sortNodesForScene(
-      [dead, unknown, slow, fast],
-      OverseasScenario.ai,
-      state,
-    );
-    expect(
-      [for (final item in sorted) item.name],
-      ['slow', 'fast', 'unknown', 'dead'],
-    );
-    expect(state.isKnownUnavailable(dead, OverseasScenario.ai), isTrue);
-    expect(state.isKnownUnavailable(fast, OverseasScenario.ai), isFalse);
-    expect(state.isKnownUnavailable(unknown, OverseasScenario.ai), isFalse);
-  });
+      );
+      final sorted = sortNodesForScene(
+        [dead, unknown, slow, fast],
+        OverseasScenario.ai,
+        state,
+      );
+      expect(
+        [for (final item in sorted) item.name],
+        ['slow', 'fast', 'unknown', 'dead'],
+      );
+      expect(state.isKnownUnavailable(dead, OverseasScenario.ai), isTrue);
+      expect(state.isKnownUnavailable(fast, OverseasScenario.ai), isFalse);
+      expect(state.isKnownUnavailable(unknown, OverseasScenario.ai), isFalse);
+    },
+  );
 
   test('panel node before groups load is unknown, never grey (v0.2.25)', () {
     const panelOnly = CatalogNode(name: 'jp-panel', region: 'JP');
