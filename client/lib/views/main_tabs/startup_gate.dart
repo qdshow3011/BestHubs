@@ -72,11 +72,8 @@ class _StartupGateState extends ConsumerState<StartupGate> {
     final notifier = ref.read(xboardProvider.notifier);
     await notifier.init().catchError((Object _) {});
     if (!mounted || _handled) return;
-    final state = ref.read(xboardProvider);
-    if (state.authed) {
-      await notifier.syncAccount().catchError((Object _) {});
-      if (!mounted || _handled) return;
-    }
+    // init() already kicked the account sync off in the background;
+    // awaiting a second full sync here doubled cold-start login time.
     _handled = true;
     if (!isPureVpnFlavor) {
       final gate = startupGateOf(
@@ -127,6 +124,12 @@ class _StartupGateState extends ConsumerState<StartupGate> {
       ),
       _StartupPhase.function => _StartupFunctionPage(
         onEnter: () {
+          // Confirming enters the home tab, whatever tab the shell
+          // was left on (logout from 我的 kept that tab selected, so
+          // re-login landed back on 我的 instead of 首页).
+          ref
+              .read(currentPageLabelProvider.notifier)
+              .toPage(PageLabel.dashboard);
           if (mounted) setState(() => _phase = _StartupPhase.done);
         },
       ),

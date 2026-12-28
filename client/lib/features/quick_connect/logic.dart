@@ -892,7 +892,7 @@ SubscriptionHealth subscriptionHealth({
 Future<T> retrying<T>(
   Future<T> Function() run, {
   int attempts = 2,
-  Duration backoff = const Duration(milliseconds: 600),
+  Duration backoff = const Duration(milliseconds: 300),
   Future<void> Function(Duration)? wait,
 }) async {
   var attempt = 0;

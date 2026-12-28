@@ -216,28 +216,38 @@ class Xboard extends _$Xboard {
     _client = null;
   }
 
+  var _busyCount = 0;
+
   Future<T> _guarded<T>(Future<T> Function() run) async {
+    _busyCount++;
     state = state.copyWith(busy: true);
     try {
       return await run();
     } finally {
-      state = state.copyWith(busy: false);
+      _busyCount--;
+      if (_busyCount <= 0) state = state.copyWith(busy: false);
     }
   }
 
   Future<void> init() async {
     if (state.initialized) return;
     final preferences = Preferences();
-    final savedBaseUrl = await preferences.getXboardBaseUrl() ?? '';
+    final (savedBaseUrlRaw, emailRaw, authDataRaw) = await (
+      preferences.getXboardBaseUrl(),
+      preferences.getXboardEmail(),
+      preferences.getXboardAuthData(),
+    ).wait;
+    final savedBaseUrl = savedBaseUrlRaw ?? '';
     final baseUrl = isValidPanelBaseUrl(savedBaseUrl)
         ? normalizePanelBaseUrl(savedBaseUrl)
         : defaultPanelBaseUrl;
     if (baseUrl != savedBaseUrl) {
-      await preferences.saveXboardBaseUrl(baseUrl);
+      unawaited(preferences.saveXboardBaseUrl(baseUrl));
     }
-    final email = await preferences.getXboardEmail() ?? '';
-    _authData = (await preferences.getXboardAuthData())?.trim();
-    _dropClient();
+    final email = emailRaw ?? '';
+    _authData = authDataRaw?.trim();
+    if (_client?.baseUrl != normalizePanelBaseUrl(baseUrl)) _dropClient();
+    _client?.authData = _authData;
     XboardAiOverview? cachedOverview;
     try {
       final cached = await preferences.getAiOverviewCache();
@@ -258,7 +268,10 @@ class Xboard extends _$Xboard {
       aiOverview: cachedOverview,
     );
     if (state.authed) {
-      await syncSelectedNodesAfterLogin(announce: false);
+      // Auto-login must not block the startup page on the full sync:
+      // the saved session and profile already work, nodes refresh in
+      // the background.
+      unawaited(syncSelectedNodesAfterLogin(announce: false));
     }
   }
 
@@ -277,14 +290,18 @@ class Xboard extends _$Xboard {
 
   Future<void> _saveSession(String email, String token, String authData) async {
     final preferences = Preferences();
-    await preferences.saveXboardBaseUrl(
-      state.baseUrl.isEmpty ? defaultPanelBaseUrl : state.baseUrl,
-    );
-    await preferences.saveXboardEmail(email);
-    await preferences.saveXboardAuthData(authData);
-    await preferences.saveXboardSubscribeToken(token);
+    await Future.wait([
+      preferences.saveXboardBaseUrl(
+        state.baseUrl.isEmpty ? defaultPanelBaseUrl : state.baseUrl,
+      ),
+      preferences.saveXboardEmail(email),
+      preferences.saveXboardAuthData(authData),
+      preferences.saveXboardSubscribeToken(token),
+    ]);
     _authData = authData;
-    _dropClient();
+    // Keep the warm connection from the login request instead of
+    // paying a fresh TLS handshake for every sync call after it.
+    _client?.authData = authData;
     state = state.copyWith(email: email, authed: true);
   }
 
@@ -296,15 +313,14 @@ class Xboard extends _$Xboard {
 
   /// Sign-in syncs the picked nodes at once, not on the 10-minute cycle.
   Future<void> syncSelectedNodesAfterLogin({bool announce = true}) async {
-    try {
-      await fetchServerGroups();
-    } catch (_) {}
     var refreshed = true;
-    try {
-      await syncAccount();
-    } catch (_) {
-      refreshed = false;
-    }
+    await Future.wait([
+      fetchServerGroups().then<void>((_) {}, onError: (Object _) {}),
+      syncAccount().then<void>(
+        (_) {},
+        onError: (Object _) => refreshed = false,
+      ),
+    ]);
     if (refreshed) return;
     final message = currentAppLocalizations.xboardLoginNodeSyncFailed;
     state = state.copyWith(syncError: message);
@@ -485,13 +501,17 @@ class Xboard extends _$Xboard {
   /// Loads own VPN usage. A failure is kept as a plain reason string
   /// for the account page instead of failing the whole account sync.
   Future<void> refreshVpnUsage() async {
-    try {
-      final usage = await _guarded(() => _api().vpnUsage());
-      state = state.copyWith(vpnUsage: usage, clearVpnUsageError: true);
-    } catch (error) {
-      state = state.copyWith(vpnUsageError: _vpnUsageErrorText(error));
-    }
-    await refreshVpnUsageByNode();
+    await Future.wait([
+      () async {
+        try {
+          final usage = await _guarded(() => _api().vpnUsage());
+          state = state.copyWith(vpnUsage: usage, clearVpnUsageError: true);
+        } catch (error) {
+          state = state.copyWith(vpnUsageError: _vpnUsageErrorText(error));
+        }
+      }(),
+      refreshVpnUsageByNode(),
+    ]);
   }
 
   /// Loads the per-node split; fails independently of the totals above.
@@ -595,37 +615,48 @@ class Xboard extends _$Xboard {
     if (!state.authed) return;
     try {
       XboardBootstrap? bootstrap;
-      try {
-        final fetched = await retrying(
-          () => _guarded(() => _api().bootstrap()),
-        );
-        bootstrap = fetched;
-        _applyBootstrap(fetched);
-      } catch (_) {
-        bootstrap = null;
-      }
+      Object? bootstrapError;
       var subscribeOk = false;
-      try {
-        await refreshSubscribe();
-        subscribeOk = true;
-      } catch (_) {
-        if (bootstrap == null) rethrow;
+      Object? subscribeError;
+      // Bootstrap and the subscription URL are independent; fetching
+      // them one after another doubled the login wait.
+      await Future.wait([
+        () async {
+          try {
+            final fetched = await retrying(
+              () => _guarded(() => _api().bootstrap()),
+            );
+            bootstrap = fetched;
+            _applyBootstrap(fetched);
+          } catch (error) {
+            bootstrapError = error;
+          }
+        }(),
+        () async {
+          try {
+            await refreshSubscribe();
+            subscribeOk = true;
+          } catch (error) {
+            subscribeError = error;
+          }
+        }(),
+      ]);
+      if (bootstrap == null && !subscribeOk) {
+        throw subscribeError ?? bootstrapError ?? const XboardException('sync failed');
       }
       if (bootstrap == null) {
-        await refreshUserInfo().catchError((Object _) {});
-        await refreshServers().catchError((Object _) {});
-        await refreshAnnouncements().catchError((Object _) {});
+        await Future.wait([
+          refreshUserInfo().catchError((Object _) {}),
+          refreshServers().catchError((Object _) {}),
+          refreshAnnouncements().catchError((Object _) {}),
+        ]);
       }
-      // Device, AI, balance and usage refreshes are display data; one
-      // failing (for example right after an account switch) must not
-      // brand the whole sync failed while the subscription is fine.
-      await _registerCurrentDevice().catchError((Object _) {});
-      await refreshDevices().catchError((Object _) {});
-      if (!isPureVpnFlavor) {
-        await refreshAiOverview().catchError((Object _) {});
-      }
-      await refreshBalance().catchError((Object _) {});
-      await refreshVpnUsage().catchError((Object _) {});
+      // Device, AI, balance and usage refreshes are display data;
+      // they run in the background so login and the subscription
+      // import never wait on them. One failing (for example right
+      // after an account switch) must not brand the whole sync
+      // failed while the subscription is fine.
+      unawaited(_refreshDisplayData());
       final subscribe = state.subscribe;
       final health = subscriptionHealth(
         authed: true,
@@ -648,6 +679,19 @@ class Xboard extends _$Xboard {
       state = state.copyWith(syncError: error.toString());
       rethrow;
     }
+  }
+
+  Future<void> _refreshDisplayData() async {
+    if (!state.authed) return;
+    await Future.wait([
+      () async {
+        await _registerCurrentDevice().catchError((Object _) {});
+        await refreshDevices().catchError((Object _) {});
+      }(),
+      if (!isPureVpnFlavor) refreshAiOverview().catchError((Object _) {}),
+      refreshBalance().catchError((Object _) {}),
+      refreshVpnUsage().catchError((Object _) {}),
+    ]);
   }
 
   void _applyBootstrap(XboardBootstrap bootstrap) {
