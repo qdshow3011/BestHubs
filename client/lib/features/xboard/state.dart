@@ -642,7 +642,9 @@ class Xboard extends _$Xboard {
         }(),
       ]);
       if (bootstrap == null && !subscribeOk) {
-        throw subscribeError ?? bootstrapError ?? const XboardException('sync failed');
+        throw subscribeError ??
+            bootstrapError ??
+            const XboardException('sync failed');
       }
       if (bootstrap == null) {
         await Future.wait([
