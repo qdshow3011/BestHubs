@@ -569,20 +569,6 @@ class _HomeViewState extends ConsumerState<HomeView> {
               ),
               if (accountStrip != null)
                 HomeFocusBlock(order: 2, child: accountStrip),
-              if (isPureVpnFlavor &&
-                  connection == HomeConnectionState.disconnected)
-                HomeFocusBlock(
-                  order: 2.5,
-                  child: generateSection(
-                    items: [
-                      DecorationListItem(
-                        leading: const GlyphIcon(AppGlyphs.info),
-                        title: Text(localizeZh('连接互斥提示')),
-                        subtitle: Text(localizeZh(connectionExclusionNote)),
-                      ),
-                    ],
-                  ),
-                ),
               HomeFocusBlock(
                 order: 3,
                 child: _nodeSection(context, selection?.node),

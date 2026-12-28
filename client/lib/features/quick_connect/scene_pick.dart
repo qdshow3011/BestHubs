@@ -242,6 +242,7 @@ class ScenePickNotifier extends Notifier<ScenePickState> {
         verifiedAt != null &&
         !sceneVerificationExpired(verifiedAt)) {
       ref.read(overseasScenarioProvider.notifier).select(target);
+      _applyRoutingMode(target);
       _selectInGroup(group.name, group.type, remembered.name, startIfOff: true);
       unawaited(ref.read(sceneAvailabilityProvider.notifier).sweep(target));
       if (stale()) return state;
@@ -288,6 +289,7 @@ class ScenePickNotifier extends Notifier<ScenePickState> {
       );
     }
     verify.recordSuccess(node.name, at: result.verifiedAt);
+    _applyRoutingMode(target);
     _selectInGroup(group.name, group.type, node.name, startIfOff: true);
     unawaited(ref.read(sceneAvailabilityProvider.notifier).sweep(target));
     ref
@@ -361,6 +363,7 @@ class ScenePickNotifier extends Notifier<ScenePickState> {
         );
       }
       ref.read(overseasScenarioProvider.notifier).select(target);
+      _applyRoutingMode(target);
       ref.read(focusedNodeProvider.notifier).focus(nodeName);
       ref.read(proxyMarksProvider.notifier).recordRecent(nodeName);
       ref
@@ -474,6 +477,7 @@ class ScenePickNotifier extends Notifier<ScenePickState> {
     DateTime? verifiedAt,
   ) async {
     ref.read(overseasScenarioProvider.notifier).select(target);
+    _applyRoutingMode(target);
     _selectInGroup(group.name, group.type, nodeName);
     if (verifiedAt != null) {
       ref
@@ -532,7 +536,7 @@ class ScenePickNotifier extends Notifier<ScenePickState> {
       if (next.isNotEmpty) {
         ref.read(proxyMarksProvider.notifier).recordRecent(next);
         ref.read(focusedNodeProvider.notifier).focus(next);
-        _syncGlobalSelection(next);
+        _syncSelectionEverywhere(next);
       }
     }
     if (startIfOff && !ref.read(isStartProvider)) {
@@ -547,34 +551,37 @@ class ScenePickNotifier extends Notifier<ScenePickState> {
   void syncFocusSelection() {
     final focus = ref.read(focusedNodeProvider);
     if (focus == null || focus.isEmpty) return;
-    final group = scenarioGroupFor(
-      ref.read(groupsProvider),
-      ref.read(overseasScenarioProvider).canonical,
-      app: ref.read(aiAppProvider),
-    );
-    if (group != null &&
-        group.all.any((proxy) => proxy.name == focus) &&
-        ref.read(proxyNameProvider(group.name)) != focus &&
-        (group.type == GroupType.Selector || group.type.isComputedSelected)) {
-      ref
-          .read(proxiesActionProvider.notifier)
-          .changeProxyDebounce(group.name, focus);
-    }
-    _syncGlobalSelection(focus);
+    _syncSelectionEverywhere(focus);
   }
 
-  void _syncGlobalSelection(String proxyName) {
+  /// v0.2.32: routing follows the scene. changeMode persists the mode
+  /// and pushes it to the running core (updateParams listener), so a
+  /// pick while connected applies at once without reconnecting; while
+  /// disconnected it is owed to the next connection. Only a committed
+  /// pick calls this: a failed pick keeps the previous scene's mode.
+  void _applyRoutingMode(OverseasScenario target) {
+    ref.read(setupActionProvider.notifier).changeMode(target.routingMode);
+  }
+
+  /// Pins [proxyName] into every selector group that contains it:
+  /// GLOBAL (so 全局代理 never sits on DIRECT), the main selector
+  /// (the MATCH exit in 智能分流), and every scene group (AI应用 /
+  /// per-app / 开发办公). Before v0.2.32 only the scene group and
+  /// GLOBAL were written, so rule-mode traffic matched to the main
+  /// group or a sibling scene group exited via that group's own
+  /// default (自动选择 url-test over all nodes, HK included, or a
+  /// stale node) instead of the focused node: Muse and friends
+  /// then failed while the UI showed a good node connected.
+  void _syncSelectionEverywhere(String proxyName) {
     for (final group in ref.read(groupsProvider)) {
-      if (group.name != GroupName.GLOBAL.name) continue;
       if (group.type != GroupType.Selector && !group.type.isComputedSelected) {
-        return;
+        continue;
       }
-      if (!group.all.any((proxy) => proxy.name == proxyName)) return;
-      if (ref.read(proxyNameProvider(group.name)) == proxyName) return;
+      if (!group.all.any((proxy) => proxy.name == proxyName)) continue;
+      if (ref.read(proxyNameProvider(group.name)) == proxyName) continue;
       ref
           .read(proxiesActionProvider.notifier)
           .changeProxyDebounce(group.name, proxyName);
-      return;
     }
   }
 }

@@ -48,10 +48,9 @@ void main() {
     expect(shownPageLabelOf(PageLabel.config, items), PageLabel.mine);
   });
 
-  test('independent account and connection exclusion notes remain', () {
+  test('independent account note remains', () {
     expect(sharedAccountNote, contains('账号与余额独立'));
     expect(sharedAccountNote, contains('不共享'));
-    expect(connectionExclusionNote, contains('只能运行一个 VPN'));
   });
 
   test('shared device id is a stable hash, never the raw vendor id', () {

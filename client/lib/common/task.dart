@@ -171,6 +171,44 @@ List<String> withPanelDirectRules(List<String> rules, {String? panelHost}) {
   ];
 }
 
+/// AI-app domains that must exit via the AI scene group in rule mode.
+/// The panel template only keyword-matches openai/anthropic/google, so
+/// muse.ai / meta.ai / claude.ai / chatgpt.com fell through to
+/// MATCH and the main group's default (自动选择 over all nodes, HK
+/// included) and failed from blocked exits (v0.2.32). Injected after
+/// the QUIC refusal so UDP/443 still fails fast to TCP. Skipped when
+/// the subscription carries no AI应用 group; MATCH then still proxies
+/// via the focused node pinned into the main selector.
+const aiProxyDomains = [
+  'muse.ai',
+  'meta.ai',
+  'meta.com',
+  'chatgpt.com',
+  'openai.com',
+  'oaistatic.com',
+  'oaiusercontent.com',
+  'claude.ai',
+  'claude.com',
+  'anthropic.com',
+  'gemini.google.com',
+  'generativelanguage.googleapis.com',
+  'aistudio.google.com',
+];
+
+@visibleForTesting
+List<String> aiProxyRules(Set<String> groupNames, List<String> existing) {
+  if (!groupNames.contains('AI应用')) return const [];
+  final covered = {
+    for (final rule in existing)
+      if (rule.trim().toUpperCase().startsWith('DOMAIN-SUFFIX,'))
+        rule.trim().split(',').elementAtOrNull(1)?.toLowerCase(),
+  };
+  return [
+    for (final domain in aiProxyDomains)
+      if (!covered.contains(domain)) 'DOMAIN-SUFFIX,$domain,AI应用',
+  ];
+}
+
 String? _panelHostRule(String? panelHost) {
   final host = panelHost?.trim().toLowerCase() ?? '';
   if (host.isEmpty ||
@@ -529,6 +567,11 @@ Future<RealProfile> _makeRealProfileTask(MakeRealProfileState data) async {
     // front. Domestic QUIC goes direct and must not be refused.
     if (!rules.any((rule) => rule.contains('DST-PORT,443')))
       'AND,((NETWORK,UDP),(DST-PORT,443),(NOT,((GEOSITE,CN)))),REJECT',
+    ...aiProxyRules({
+      if (rawConfig['proxy-groups'] is List)
+        for (final group in rawConfig['proxy-groups'] as List)
+          if (group is Map && group['name'] is String) group['name'] as String,
+    }, rules),
     ...rules,
   ], panelHost: data.panelHost);
   final yaml = await _encodeYaml(Map<String, dynamic>.from(rawConfig));

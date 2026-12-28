@@ -5,9 +5,11 @@ import 'package:shtong/models/models.dart';
 import 'logic.dart';
 
 /// Scene selection (scheme 5 section 9): 普通跨境 / 办公社交 / AI应用.
-/// 智能分流 and 全局代理 left the scene list for the home 路由规则 row,
-/// which drives the core [Mode] directly; routing no longer follows the
-/// scene. [work] is the 办公社交 scene (its panel group stays 开发办公）,
+/// Routing follows the scene again (v0.2.32): picking AI应用 switches
+/// the core to 全局代理 (Mode.global, GLOBAL pinned to the picked node)
+/// so AI apps are never left to rule matching; the other scenes switch
+/// back to 智能分流 (Mode.rule). The home 路由规则 row can still override
+/// manually until the next scene pick. [work] is the 办公社交 scene (its panel group stays 开发办公）,
 /// [social] collapses onto it, and [streaming], [smart] and [global]
 /// survive only as legacy storage keys. AI 应用 keeps its level-2 split
 /// ([AiApp]) and optional [AiTask] preference.
@@ -74,6 +76,11 @@ extension OverseasScenarioInfo on OverseasScenario {
   String get storageKey => name;
 
   bool get isAi => canonical == OverseasScenario.ai;
+
+  /// Core routing mode a successful pick of this scene applies
+  /// (v0.2.32): AI应用 runs 全局代理 so every AI-app domain exits via
+  /// the picked node; 普通跨境 / 办公社交 run 智能分流.
+  Mode get routingMode => isAi ? Mode.global : Mode.rule;
 
   /// Legacy scenes collapse onto their successor scene. A stored 智能分流
   /// or 全局代理 scene lands on 普通跨境； the routing it implied already
