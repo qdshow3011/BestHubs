@@ -531,7 +531,7 @@ void main() {
       expect(container.read(pendingDelayTestsProvider), isEmpty);
     });
 
-    test('keeps the last measurement when the Core does not answer', () async {
+    test('stamps failure when the Core does not answer (v0.2.28)', () async {
       when(
         () => core.testDelay(_delayTest(_testUrl, 'HK-01')),
       ).thenThrow(TimeoutException('no answer'));
@@ -542,11 +542,11 @@ void main() {
 
       await actionOf(container).proxyDelayTest(_proxy);
 
-      expect(container.read(delayDataSourceProvider)[_testUrl]?['HK-01'], 42);
+      expect(container.read(delayDataSourceProvider)[_testUrl]?['HK-01'], -1);
       expect(container.read(pendingDelayTestsProvider), isEmpty);
     });
 
-    test('falls back to untested when a throwing call had no value', () async {
+    test('stamps failure when a throwing call had no value', () async {
       when(
         () => core.testDelay(_delayTest(_testUrl, 'HK-01')),
       ).thenThrow(StateError('channel is gone'));
@@ -554,7 +554,7 @@ void main() {
 
       await actionOf(container).proxyDelayTest(_proxy);
 
-      expect(container.read(delayDataSourceProvider)[_testUrl]?['HK-01'], null);
+      expect(container.read(delayDataSourceProvider)[_testUrl]?['HK-01'], -1);
       expect(container.read(pendingDelayTestsProvider), isEmpty);
     });
 
@@ -877,8 +877,8 @@ void main() {
 
       expect(calls, proxies.length);
       final delays = container.read(delayDataSourceProvider)[_testUrl];
-      expect(delays?.length, proxies.length - 1);
-      expect(delays?['HK-1'], isNull);
+      expect(delays?.length, proxies.length);
+      expect(delays?['HK-1'], -1);
       expect(container.read(pendingDelayTestsProvider), isEmpty);
     });
 
@@ -908,8 +908,8 @@ void main() {
 
       expect(calls, proxies.length);
       final delays = container.read(delayDataSourceProvider)[_testUrl];
-      expect(delays?.length, proxies.length - 1);
-      expect(delays?['HK-1'], isNull);
+      expect(delays?.length, proxies.length);
+      expect(delays?['HK-1'], -1);
       expect(container.read(pendingDelayTestsProvider), isEmpty);
     });
 

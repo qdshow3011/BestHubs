@@ -45,6 +45,25 @@ String homeConnectivityParagraph(
   return '${cleaned.join('; ')}.';
 }
 
+/// Connectivity-test verdict (v0.2.33): [measured] counts delay
+/// results actually recorded, [hasNodes] whether any leaf node was
+/// loaded. Zero measured with no nodes means the subscription never
+/// landed (the v0.2.32 template duplicate-key outage); zero measured
+/// with nodes means the core refused every probe. Neither may claim
+/// "已测试全部节点".
+({String text, bool ok}) connectivityVerdict({
+  required int measured,
+  required bool hasNodes,
+}) {
+  if (measured > 0) {
+    return (text: localizeZh('已测试全部 $measured 个节点，列表已按延迟从短到长排序'), ok: true);
+  }
+  if (!hasNodes) {
+    return (text: localizeZh('暂无可用节点，订阅未加载，请刷新订阅或重新登录后重试'), ok: false);
+  }
+  return (text: localizeZh('节点延迟测试未完成，请先连接VPN后重试'), ok: false);
+}
+
 class HomeView extends ConsumerStatefulWidget {
   const HomeView({super.key});
 
@@ -203,6 +222,22 @@ class _HomeViewState extends ConsumerState<HomeView> {
     // test is not "done" while node delays are still stale. With the
     // core down each probe errors without stamping, so no fake
     // timeouts land on the list.
+    // No groups loaded (cold start, or a subscription import that
+    // failed server-side) used to measure zero nodes and report
+    // a no-delay-data verdict. Resync the account once and reload groups
+    // before judging (v0.2.33); never starts the VPN by itself.
+    if (ref.read(groupsProvider).isEmpty) {
+      setState(() => _testStep = localizeZh('正在刷新订阅…'));
+      try {
+        await ref.read(xboardProvider.notifier).syncAccount();
+      } catch (_) {}
+      if (stale()) return;
+      await ref.read(proxiesActionProvider.notifier).updateGroups();
+      if (stale()) return;
+      setState(() {
+        _testStep = '1/2 ${l10n.homeConnectivityStepNode}';
+      });
+    }
     final allNodesTest = ref
         .read(proxiesActionProvider.notifier)
         .testAllNodes()
@@ -237,10 +272,12 @@ class _HomeViewState extends ConsumerState<HomeView> {
       // just how many nodes were tested and that the list is now
       // sorted shortest-delay first.
       _testResults = [
-        if (testedCount > 0)
-          (text: localizeZh('已测试全部 $testedCount 个节点，列表已按延迟从短到长排序'), ok: true)
-        else
-          (text: localizeZh('已测试全部节点，暂无可用延迟数据'), ok: false),
+        connectivityVerdict(
+          measured: testedCount,
+          hasNodes: ref
+              .read(groupsProvider)
+              .any((group) => group.all.isNotEmpty),
+        ),
       ];
     });
   }

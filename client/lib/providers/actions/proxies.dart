@@ -380,8 +380,11 @@ class ProxiesAction extends _$ProxiesAction {
       }
     }
     if (proxies.isEmpty) return 0;
-    await delayTest(proxies);
-    return proxies.length;
+    // Return how many measurements were actually recorded, not how
+    // many nodes exist: with the core down every probe is refused
+    // without stamping, and reporting the node count claimed a
+    // completed, sorted test that never happened (v0.2.33).
+    return delayTest(proxies);
   }
 
   Future<void> updateProvider(
@@ -506,9 +509,12 @@ class ProxiesAction extends _$ProxiesAction {
     }
   }
 
-  Future<void> delayTest(List<Proxy> proxies, [String? testUrl]) async {
-    await _runDelayTests([(proxies: proxies, testUrl: testUrl)]);
+  Future<int> delayTest(List<Proxy> proxies, [String? testUrl]) async {
+    final measured = await _runDelayTests([
+      (proxies: proxies, testUrl: testUrl),
+    ]);
     ref.read(sortNumProvider.notifier).add();
+    return measured;
   }
 
   Future<void> delayTestGroups(List<Group> groups) async {
@@ -580,10 +586,10 @@ class ProxiesAction extends _$ProxiesAction {
     return targets;
   }
 
-  Future<void> _runDelayTests(List<_DelayTestBatch> batches) async {
+  Future<int> _runDelayTests(List<_DelayTestBatch> batches) async {
     final targets = _resolveDelayTestTargets(batches);
     if (targets.isEmpty) {
-      return;
+      return 0;
     }
     final pending = ref.read(pendingDelayTestsProvider.notifier);
     final job = _DelayTestJob(
@@ -615,6 +621,7 @@ class ProxiesAction extends _$ProxiesAction {
         ),
       );
     }
+    return job.results.length;
   }
 
   Future<void> _runDelayTest(_DelayTestJob job, _DelayTestTarget target) async {
