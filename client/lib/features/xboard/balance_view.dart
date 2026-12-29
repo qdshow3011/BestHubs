@@ -36,39 +36,75 @@ Future<void> openPaymentLink(String url) async {
   }
 }
 
+/// Payment status prompt shown at the QR code, same wording and
+/// states as the personal centre. Server order status is 0 pending,
+/// 1 paid, 2 cancelled; there is no expired status, so a polling
+/// timeout only says unconfirmed / possibly expired.
+String payStatusPromptText(int? status, {required bool timedOut}) {
+  if (status == 1) return '支付成功，已到账，正在刷新页面…';
+  if (status == 2) return '该充值单已取消，未扣款，可重新发起支付。';
+  if (timedOut) {
+    return '长时间未确认到账，订单可能已过期。如已付款请点「继续确认」，未付款请重新发起支付。';
+  }
+  return '等待支付…请扫码完成支付，本页自动确认到账。';
+}
+
 /// The QR code, payment link and status check a checkout or recharge
 /// result leads to, shared by the order and balance screens.
 /// Type 0 shows the QR code only; type 1 offers the external jump
-/// plus copying the link.
+/// plus copying the link. The live payment status sits directly
+/// under the QR code and updates as polling confirms the order.
 class XboardPaymentResultSection extends StatelessWidget {
   const XboardPaymentResultSection({
     super.key,
     required this.checkout,
+    this.status,
+    this.timedOut = false,
     this.onCheck,
+    this.onRecheck,
   });
 
   final XboardCheckoutResult checkout;
+  final int? status;
+  final bool timedOut;
   final VoidCallback? onCheck;
+  final VoidCallback? onRecheck;
 
   @override
   Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
     final paymentUrl = checkout.paymentUrl;
     final paymentCode = checkout.paymentCode;
+    final effectiveStatus = checkout.isPaid ? 1 : status;
     return generateSection(
       title: appLocalizations.xboardOrderPay,
       items: [
-        if (checkout.isPaid)
-          DecorationListItem(
-            leading: const GlyphIcon(AppGlyphs.checkCircle),
-            title: Text(appLocalizations.xboardOrderPaid),
-          ),
         if (paymentCode != null && QrCodeView.fits(paymentCode))
           Center(child: QrCodeView(data: paymentCode)),
         if (paymentCode != null)
           DecorationListItem(
             leading: const GlyphIcon(AppGlyphs.info),
             title: Text(localizeZh('请使用支付应用扫码完成支付')),
+          ),
+        DecorationListItem(
+          leading: GlyphIcon(
+            effectiveStatus == 1
+                ? AppGlyphs.checkCircle
+                : effectiveStatus == 2 || timedOut
+                ? AppGlyphs.warning
+                : AppGlyphs.refresh,
+          ),
+          title: Text(
+            localizeZh(
+              payStatusPromptText(effectiveStatus, timedOut: timedOut),
+            ),
+          ),
+        ),
+        if (timedOut && effectiveStatus != 1 && effectiveStatus != 2)
+          DecorationListItem(
+            leading: const GlyphIcon(AppGlyphs.refresh),
+            title: Text(localizeZh('继续确认')),
+            onPressed: onRecheck,
           ),
         if (paymentUrl != null)
           DecorationListItem(
@@ -87,7 +123,11 @@ class XboardPaymentResultSection extends StatelessWidget {
               unawaited(dialogs.copy(paymentUrl));
             },
           ),
-        if (!checkout.isPaid && onCheck != null)
+        if (!checkout.isPaid &&
+            effectiveStatus != 1 &&
+            effectiveStatus != 2 &&
+            !timedOut &&
+            onCheck != null)
           DecorationListItem(
             leading: const GlyphIcon(AppGlyphs.refresh),
             title: Text(appLocalizations.xboardOrderCheck),
@@ -114,9 +154,11 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView>
   int? _selectedCents;
   XboardCheckoutResult? _checkout;
   int? _status;
+  var _timedOut = false;
   var _busy = false;
   var _checking = false;
   Timer? _pollTimer;
+  Timer? _successTimer;
   var _pollCount = 0;
 
   /// Quick tiers come from the server pricing block only; before it
@@ -149,6 +191,7 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _pollTimer?.cancel();
+    _successTimer?.cancel();
     _amountController.dispose();
     super.dispose();
   }
@@ -213,9 +256,11 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView>
       setState(() {
         _checkout = result;
         _status = result.isPaid ? 1 : 0;
+        _timedOut = false;
       });
       if (result.isPaid) {
         await ref.read(xboardProvider.notifier).refreshBalance();
+        _scheduleSuccessReturn();
         return;
       }
       _startPolling();
@@ -228,16 +273,45 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView>
     });
   }
 
+  /// Same rhythm as the personal centre: check every 3 seconds for
+  /// up to 5 minutes, then stop and prompt unconfirmed / possibly
+  /// expired with continue-confirm and re-initiate entries.
   void _startPolling() {
     _pollTimer?.cancel();
     _pollCount = 0;
+    if (_timedOut) setState(() => _timedOut = false);
     _pollTimer = Timer.periodic(const Duration(seconds: 3), (_) {
       _pollCount++;
-      if (_pollCount > 40 || _status == 1 || _status == 2) {
+      if (_status == 1 || _status == 2) {
         _pollTimer?.cancel();
         return;
       }
+      if (_pollCount > 100) {
+        _pollTimer?.cancel();
+        if (mounted) setState(() => _timedOut = true);
+        return;
+      }
       unawaited(_check(silent: true));
+    });
+  }
+
+  /// Success is prompted at the QR code first; only after a short
+  /// dwell does the page refresh back to the recharge form with the
+  /// updated balance, never jumping away without the prompt.
+  void _scheduleSuccessReturn() {
+    _successTimer?.cancel();
+    _successTimer = Timer(const Duration(seconds: 2), () {
+      if (!mounted || _status != 1) return;
+      setState(() {
+        _checkout = null;
+        _status = null;
+        _timedOut = false;
+      });
+      unawaited(
+        ref.read(xboardProvider.notifier).refreshBalance().catchError((
+          Object _,
+        ) {}),
+      );
     });
   }
 
@@ -251,11 +325,15 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView>
       final notifier = ref.read(xboardProvider.notifier);
       final status = await notifier.checkRecharge(tradeNo);
       if (!mounted) return;
-      setState(() => _status = status);
+      setState(() {
+        _status = status;
+        if (status == 1 || status == 2) _timedOut = false;
+      });
       if (status == 1 || status == 2) {
         _pollTimer?.cancel();
       }
       await notifier.refreshBalance();
+      if (status == 1) _scheduleSuccessReturn();
     } catch (e) {
       if (!silent && mounted) {
         await dialogs.showAlert(
@@ -323,21 +401,6 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView>
                 title: Text(appLocalizations.xboardBalance),
                 trailing: Text(balance == null ? '-' : formatCents(balance)),
               ),
-              if (_status == 1)
-                DecorationListItem(
-                  leading: const GlyphIcon(AppGlyphs.checkCircle),
-                  title: Text(appLocalizations.xboardOrderPaid),
-                ),
-              if (_status == 2)
-                DecorationListItem(
-                  leading: const GlyphIcon(AppGlyphs.close),
-                  title: Text(localizeZh('该充值单已取消')),
-                ),
-              if (_status == 0 && checkout != null)
-                DecorationListItem(
-                  leading: const GlyphIcon(AppGlyphs.info),
-                  title: Text(localizeZh('待支付，支付完成后将自动确认到账')),
-                ),
             ],
           ),
           if (!state.authed)
@@ -437,7 +500,10 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView>
             ] else ...[
               XboardPaymentResultSection(
                 checkout: checkout,
+                status: _status,
+                timedOut: _timedOut,
                 onCheck: _busy ? null : () => unawaited(_check()),
+                onRecheck: _busy ? null : _startPolling,
               ),
               generateSection(
                 items: [
@@ -446,8 +512,10 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView>
                     title: Text(appLocalizations.xboardRecharge),
                     onPressed: () => setState(() {
                       _pollTimer?.cancel();
+                      _successTimer?.cancel();
                       _checkout = null;
                       _status = null;
+                      _timedOut = false;
                     }),
                   ),
                 ],
