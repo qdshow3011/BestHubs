@@ -110,12 +110,13 @@ class _MineViewState extends ConsumerState<MineView> {
                 trailing: announcements > 0 ? Text('$announcements') : null,
                 widget: const AnnouncementsView(),
               ),
-              ListItem.open(
-                leading: const GlyphIcon(AppGlyphs.send),
-                title: Text(l10n.xboardTickets),
-                subtitle: Text(localizeZh('提交工单、查看客服回复')),
-                widget: const XboardTicketsView(),
-              ),
+              if (!isPureVpnFlavor)
+                ListItem.open(
+                  leading: const GlyphIcon(AppGlyphs.send),
+                  title: Text(l10n.xboardTickets),
+                  subtitle: Text(localizeZh('提交工单、查看客服回复')),
+                  widget: const XboardTicketsView(),
+                ),
               ListItem.open(
                 leading: const GlyphIcon(AppGlyphs.info),
                 title: Text(l10n.mineHelp),

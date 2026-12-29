@@ -116,17 +116,18 @@ class AboutView extends ConsumerWidget {
               ),
             ],
           ),
-          generateSection(
-            title: appLocalizations.more,
-            items: [
-              _buildLinkItem(
-                glyph: AppGlyphs.cpu,
-                title: appLocalizations.core,
-                url: 'https://github.com/chen08209/Clash.Meta/tree/FlClash',
-                label: 'github.com/chen08209/Clash.Meta',
-              ),
-            ],
-          ),
+          if (!isPureVpnFlavor)
+            generateSection(
+              title: appLocalizations.more,
+              items: [
+                _buildLinkItem(
+                  glyph: AppGlyphs.cpu,
+                  title: appLocalizations.core,
+                  url: 'https://github.com/chen08209/Clash.Meta/tree/FlClash',
+                  label: 'github.com/chen08209/Clash.Meta',
+                ),
+              ],
+            ),
           generateSection(
             title: appLocalizations.otherContributors,
             items: [
