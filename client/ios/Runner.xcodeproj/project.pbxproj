@@ -163,7 +163,7 @@
 				97000000000000000000004B /* Embed Frameworks */,
 				97000000000000000000001B /* Run Script */,
 				97000000000000000000001C /* Thin Binary */,
-				97000000000000000000004C /* Fix WechatOpenSDK MinimumOSVersion */,
+				97000000000000000000004E /* Fix WechatOpenSDK MinimumOSVersion */,
 			);
 			buildRules = (
 			);
@@ -284,7 +284,7 @@
 			shellScript = "/bin/sh \"$FLUTTER_ROOT/packages/flutter_tools/bin/xcode_backend.sh\" thin";
 			showEnvVarsInLog = 0;
 		};
-		97000000000000000000004C /* Fix WechatOpenSDK MinimumOSVersion */ = {
+		97000000000000000000004E /* Fix WechatOpenSDK MinimumOSVersion */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
