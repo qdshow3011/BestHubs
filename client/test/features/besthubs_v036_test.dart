@@ -43,4 +43,10 @@ void main() {
     expect(src, contains('stopTunnel reason'));
     expect(src, contains('stageNote("alive")'));
   });
+
+  test('unchanged subscription also skips profile re-apply', () {
+    final src = File('lib/providers/actions/profiles.dart').readAsStringSync();
+    expect(src, contains('final unchanged ='));
+    expect(src, contains('if (unchanged) {'));
+  });
 }
