@@ -1,7 +1,7 @@
 name: shtong
 description: BestHubs - a pure VPN client. One-tap connection, node selection, smart routing and traffic statistics.
 publish_to: 'none'
-version: 0.2.37+2026110488
+version: 0.2.38+2026110489
 environment:
   sdk: '>=3.10.0 <4.0.0'
   flutter: '>=3.50.0'
@@ -29,6 +29,7 @@ dependencies:
   collection: ^1.19.1
   package_info_plus: ^10.2.2
   url_launcher: ^6.3.3
+  fluwx: ^6.0.7
   freezed_annotation: ^3.1.0
   image_picker: ^1.2.4
   speech_to_text: ^7.0.0
@@ -99,3 +100,6 @@ flutter:
     - family: Twemoji
       fonts:
         - asset: assets/fonts/Twemoji.Mozilla.ttf
+
+fluwx:
+  app_id: wxe6b7eeebbf57c0f9

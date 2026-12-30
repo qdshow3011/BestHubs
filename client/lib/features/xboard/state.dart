@@ -469,8 +469,10 @@ class Xboard extends _$Xboard {
     );
   }
 
-  Future<void> refreshPaymentMethods() async {
-    final result = await _guarded(() => _api().getPaymentMethodsResult());
+  Future<void> refreshPaymentMethods({String platform = ''}) async {
+    final result = await _guarded(
+      () => _api().getPaymentMethodsResult(platform: platform),
+    );
     state = state.copyWith(
       paymentMethods: result.methods,
       rechargePricing: result.pricing,
@@ -1212,8 +1214,12 @@ class Xboard extends _$Xboard {
     state = state.copyWith(balanceInfo: info);
   }
 
-  Future<XboardCheckoutResult> recharge(int amount, int method) {
-    return _guarded(() => _api().recharge(amount, method));
+  Future<XboardCheckoutResult> recharge(
+    int amount,
+    int method, {
+    String platform = '',
+  }) {
+    return _guarded(() => _api().recharge(amount, method, platform: platform));
   }
 
   Future<int> checkRecharge(String tradeNo) {

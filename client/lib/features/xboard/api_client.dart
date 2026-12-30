@@ -749,10 +749,15 @@ class XboardApiClient {
 
   /// Starts a balance recharge of [amount] fen through payment method
   /// [method]; the result carries the same type/data shapes as checkout.
-  Future<XboardCheckoutResult> recharge(int amount, int method) {
+  Future<XboardCheckoutResult> recharge(
+    int amount,
+    int method, {
+    String platform = '',
+  }) {
     return _postCheckout('/api/v1/user/balance/recharge', {
       'amount': amount,
       'method': method,
+      if (platform.isNotEmpty) 'platform': platform,
     });
   }
 
@@ -770,8 +775,12 @@ class XboardApiClient {
   /// The panel answers an object `{methods, channels, pricing}`
   /// (older panels sent a bare method list); both parse here, and
   /// the pricing block is carried through for the recharge screen.
-  Future<XboardPaymentMethodsResult> getPaymentMethodsResult() async {
-    final data = await _get('/api/v1/user/balance/payment-methods');
+  Future<XboardPaymentMethodsResult> getPaymentMethodsResult({
+    String platform = '',
+  }) async {
+    final data = await _get('/api/v1/user/balance/payment-methods', {
+      if (platform.isNotEmpty) 'platform': platform,
+    });
     return XboardPaymentMethodsResult.fromData(data);
   }
 

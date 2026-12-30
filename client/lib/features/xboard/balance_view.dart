@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'models.dart';
+import 'wechat_pay.dart';
 import 'state.dart';
 import 'view.dart';
 
@@ -48,6 +49,20 @@ String payStatusPromptText(int? status, {required bool timedOut}) {
   }
   return '等待支付…请扫码完成支付，本页自动确认到账。';
 }
+
+/// Same four states for WeChat APP payment, without scan wording.
+String wxAppPayStatusPromptText(int? status, {required bool timedOut}) {
+  if (status == 1 || status == 2 || timedOut) {
+    return payStatusPromptText(status, timedOut: timedOut);
+  }
+  return '等待支付…请在微信完成支付，返回后本页自动确认到账。';
+}
+
+/// Platform tag the server filters payment methods by.
+String get paymentPlatformTag =>
+    system.isIOS ? 'ios' : system.isAndroid ? 'android' : 'desktop';
+
+bool get isPhonePlatform => system.isIOS || system.isAndroid;
 
 /// The QR code, payment link and status check a checkout or recharge
 /// result leads to, shared by the order and balance screens.
@@ -96,7 +111,10 @@ class XboardPaymentResultSection extends StatelessWidget {
           ),
           title: Text(
             localizeZh(
-              payStatusPromptText(effectiveStatus, timedOut: timedOut),
+              checkout.isWeChatApp
+                  ? wxAppPayStatusPromptText(effectiveStatus,
+                      timedOut: timedOut)
+                  : payStatusPromptText(effectiveStatus, timedOut: timedOut),
             ),
           ),
         ),
@@ -184,7 +202,11 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView>
     await notifier.init().catchError((Object _) {});
     if (!mounted || !ref.read(xboardProvider).authed) return;
     unawaited(notifier.refreshBalance().catchError((Object _) {}));
-    unawaited(notifier.refreshPaymentMethods().catchError((Object _) {}));
+    unawaited(
+      notifier
+          .refreshPaymentMethods(platform: paymentPlatformTag)
+          .catchError((Object _) {}),
+    );
   }
 
   @override
@@ -251,7 +273,7 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView>
     await _run(() async {
       final result = await ref
           .read(xboardProvider.notifier)
-          .recharge(amount, method.id);
+          .recharge(amount, method.id, platform: paymentPlatformTag);
       if (!mounted) return;
       setState(() {
         _checkout = result;
@@ -264,8 +286,19 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView>
         return;
       }
       _startPolling();
-      // Type 1 jumps out to the payment page; type 0 stays here
-      // showing the QR code.
+      // Type 2 launches WeChat; type 1 jumps out to the payment
+      // page; type 0 stays here showing the QR code.
+      final wxParams = result.wxAppParams;
+      if (wxParams != null) {
+        final error = await launchWeChatAppPay(wxParams);
+        if (error != null && mounted) {
+          await dialogs.showAlert(
+            title: context.appLocalizations.tip,
+            message: TextSpan(text: localizeZh(error)),
+          );
+        }
+        return;
+      }
       final url = result.paymentUrl;
       if (url != null) {
         await openPaymentLink(url);
@@ -472,14 +505,20 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView>
               generateSection(
                 title: appLocalizations.xboardPaymentMethod,
                 items: [
-                  for (final method in state.paymentMethods)
+                  for (final method in visiblePaymentMethods(
+                    state.paymentMethods,
+                    isPhone: isPhonePlatform,
+                  ))
                     DecorationListItem(
                       leading: const GlyphIcon(AppGlyphs.exchanges),
                       title: Text(method.name),
                       trailing: amount > 0 ? Text(formatCents(amount)) : null,
                       onPressed: _busy ? null : () => _rechargeWith(method),
                     ),
-                  if (state.paymentMethods.isEmpty)
+                  if (visiblePaymentMethods(
+                    state.paymentMethods,
+                    isPhone: isPhonePlatform,
+                  ).isEmpty)
                     DecorationListItem(
                       title: Text(appLocalizations.xboardPaymentMethod),
                       subtitle: Text(localizeZh('暂无可用支付方式，点击重试')),
@@ -488,7 +527,9 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView>
                           globalState.safeRun(
                             () => ref
                                 .read(xboardProvider.notifier)
-                                .refreshPaymentMethods(),
+                                .refreshPaymentMethods(
+                                platform: paymentPlatformTag,
+                              ),
                             silence: false,
                             title: appLocalizations.xboardPaymentMethod,
                           ),

@@ -832,6 +832,9 @@ class XboardPaymentMethod {
     this.icon = '',
     this.handlingFeeFixed = 0,
     this.handlingFeePercent = 0,
+    this.payType = '',
+    this.mode = '',
+    this.platforms = const [],
   });
 
   factory XboardPaymentMethod.fromJson(Map<String, Object?> json) {
@@ -842,6 +845,12 @@ class XboardPaymentMethod {
       icon: xboardAsString(json['icon']),
       handlingFeeFixed: xboardAsInt(json['handling_fee_fixed']),
       handlingFeePercent: xboardAsInt(json['handling_fee_percent']),
+      payType: xboardAsString(json['pay_type']),
+      mode: xboardAsString(json['mode']),
+      platforms: [
+        for (final item in (json['platforms'] as List? ?? const []))
+          if (item is String) item,
+      ],
     );
   }
 
@@ -851,6 +860,32 @@ class XboardPaymentMethod {
   final String icon;
   final int handlingFeeFixed;
   final int handlingFeePercent;
+
+  /// Server channel code: alipay (website), wxpay (scan), wxapp
+  /// (WeChat APP). Empty on older panels.
+  final String payType;
+
+  /// web | qr | app, as the server labels the launch shape.
+  final String mode;
+  final List<String> platforms;
+
+  bool get isWeChatApp => payType == 'wxapp' || mode == 'app';
+}
+
+/// Payment methods a platform may show: phones only WeChat APP,
+/// desktop/web only website + scan. Older panels send no pay_type;
+/// then phones keep the list as sent rather than hiding everything.
+List<XboardPaymentMethod> visiblePaymentMethods(
+  List<XboardPaymentMethod> methods, {
+  required bool isPhone,
+}) {
+  if (methods.every((m) => m.payType.isEmpty && m.mode.isEmpty)) {
+    return methods;
+  }
+  return [
+    for (final method in methods)
+      if (method.isWeChatApp == isPhone) method,
+  ];
 }
 
 /// Payment-methods answer in both shapes the panel has sent: the
@@ -977,14 +1012,15 @@ class XboardCheckoutResult {
     );
   }
 
-  /// -1 paid, 0 QR code, 1 payment URL, 2 balance too low for method 0.
+  /// -1 paid, 0 QR code, 1 payment URL, 2 WeChat APP launch params.
+  /// Balance too low for method 0 also answers 2 with a shortfall map.
   final int type;
   final Object? data;
   final String tradeNo;
 
   bool get isPaid => type == -1;
 
-  bool get isInsufficientBalance => type == 2;
+  bool get isInsufficientBalance => type == 2 && shortfall != null;
 
   /// Fen still missing when [isInsufficientBalance], else null.
   int? get shortfall {
@@ -1010,6 +1046,33 @@ class XboardCheckoutResult {
       if (url is String && url.startsWith('http')) return url;
     }
     return null;
+  }
+
+  bool get isWeChatApp => type == 2 && wxAppParams != null;
+
+  /// WeChat APP launch params, type 2 only; null when any of the
+  /// seven fields is missing so a half payload never launches.
+  Map<String, String>? get wxAppParams {
+    if (type != 2) return null;
+    final data = xboardAsMap(this.data);
+    if (data == null) return null;
+    final params = <String, String>{};
+    for (final key in const [
+      'appid',
+      'partnerid',
+      'prepayid',
+      'package',
+      'noncestr',
+      'timestamp',
+      'sign',
+    ]) {
+      final value = data[key];
+      final text = value == null ? '' : value.toString();
+      if (text.isEmpty) return null;
+      params[key] = text;
+    }
+    if (int.tryParse(params['timestamp']!) == null) return null;
+    return params;
   }
 
   /// QR content, type 0 only.
