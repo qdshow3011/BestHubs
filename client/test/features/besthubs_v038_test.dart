@@ -4,35 +4,17 @@ import 'package:shtong/features/xboard/models.dart';
 
 void main() {
   const methods = [
-    XboardPaymentMethod(
-      id: 1,
-      name: '支付宝',
-      payType: 'alipay',
-      mode: 'web',
-    ),
-    XboardPaymentMethod(
-      id: 2,
-      name: '微信扫码支付',
-      payType: 'wxpay',
-      mode: 'qr',
-    ),
-    XboardPaymentMethod(
-      id: 3,
-      name: '微信APP支付',
-      payType: 'wxapp',
-      mode: 'app',
-    ),
+    XboardPaymentMethod(id: 1, name: '支付宝', payType: 'alipay', mode: 'web'),
+    XboardPaymentMethod(id: 2, name: '微信扫码支付', payType: 'wxpay', mode: 'qr'),
+    XboardPaymentMethod(id: 3, name: '微信APP支付', payType: 'wxapp', mode: 'app'),
   ];
 
   test('phone shows only WeChat APP, desktop only website and scan', () {
-    expect(
-      visiblePaymentMethods(methods, isPhone: true).map((m) => m.id),
-      [3],
-    );
-    expect(
-      visiblePaymentMethods(methods, isPhone: false).map((m) => m.id),
-      [1, 2],
-    );
+    expect(visiblePaymentMethods(methods, isPhone: true).map((m) => m.id), [3]);
+    expect(visiblePaymentMethods(methods, isPhone: false).map((m) => m.id), [
+      1,
+      2,
+    ]);
   });
 
   test('older panel without pay_type keeps list as sent', () {
@@ -77,22 +59,10 @@ void main() {
   });
 
   test('wx app prompt four states without scan wording', () {
-    expect(
-      wxAppPayStatusPromptText(0, timedOut: false),
-      contains('微信完成支付'),
-    );
-    expect(
-      wxAppPayStatusPromptText(0, timedOut: false),
-      isNot(contains('扫码')),
-    );
-    expect(
-      wxAppPayStatusPromptText(1, timedOut: false),
-      contains('支付成功'),
-    );
+    expect(wxAppPayStatusPromptText(0, timedOut: false), contains('微信完成支付'));
+    expect(wxAppPayStatusPromptText(0, timedOut: false), isNot(contains('扫码')));
+    expect(wxAppPayStatusPromptText(1, timedOut: false), contains('支付成功'));
     expect(wxAppPayStatusPromptText(2, timedOut: false), contains('已取消'));
-    expect(
-      wxAppPayStatusPromptText(0, timedOut: true),
-      contains('继续确认'),
-    );
+    expect(wxAppPayStatusPromptText(0, timedOut: true), contains('继续确认'));
   });
 }

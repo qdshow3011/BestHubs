@@ -59,8 +59,11 @@ String wxAppPayStatusPromptText(int? status, {required bool timedOut}) {
 }
 
 /// Platform tag the server filters payment methods by.
-String get paymentPlatformTag =>
-    system.isIOS ? 'ios' : system.isAndroid ? 'android' : 'desktop';
+String get paymentPlatformTag => system.isIOS
+    ? 'ios'
+    : system.isAndroid
+    ? 'android'
+    : 'desktop';
 
 bool get isPhonePlatform => system.isIOS || system.isAndroid;
 
@@ -112,8 +115,10 @@ class XboardPaymentResultSection extends StatelessWidget {
           title: Text(
             localizeZh(
               checkout.isWeChatApp
-                  ? wxAppPayStatusPromptText(effectiveStatus,
-                      timedOut: timedOut)
+                  ? wxAppPayStatusPromptText(
+                      effectiveStatus,
+                      timedOut: timedOut,
+                    )
                   : payStatusPromptText(effectiveStatus, timedOut: timedOut),
             ),
           ),
@@ -341,9 +346,10 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView>
         _timedOut = false;
       });
       unawaited(
-        ref.read(xboardProvider.notifier).refreshBalance().catchError((
-          Object _,
-        ) {}),
+        ref
+            .read(xboardProvider.notifier)
+            .refreshBalance()
+            .catchError((Object _) {}),
       );
     });
   }
