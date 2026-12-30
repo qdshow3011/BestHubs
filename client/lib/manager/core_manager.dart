@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:shtong/common/common.dart';
 import 'package:shtong/core/core.dart';
 import 'package:shtong/enum/enum.dart';
+import 'package:shtong/features/quick_connect/auto_connect.dart'
+    show tunnelReconnectDelay;
 import 'package:shtong/models/models.dart';
 import 'package:shtong/providers/action.dart';
 import 'package:shtong/providers/app.dart';
@@ -197,15 +199,73 @@ class _CoreContainerState extends ConsumerState<CoreManager>
     super.onLoaded(providerName);
   }
 
+  Timer? _reconnectTimer;
+  var _reconnectAttempts = 0;
+
+  /// An unexpected tunnel stop (extension killed under memory
+  /// pressure, system回收) used to leave the VPN disconnected until
+  /// the user noticed and reconnected by hand: onCoreLost recorded
+  /// the intent and nothing ever acted on it. While the user still
+  /// wants the connection, retry with backoff; a manual disconnect
+  /// bumps the stop generation and cancels the pending try, and a
+  /// connection that stays up a minute resets the budget.
+  void _scheduleReconnect() {
+    final delay = tunnelReconnectDelay(_reconnectAttempts);
+    if (delay == null) {
+      dialogs.showBanner(
+        localizeZh('VPN 连接已断开，自动重连失败，请手动重新连接'),
+        level: BannerLevel.error,
+      );
+      return;
+    }
+    final setup = ref.read(setupActionProvider.notifier);
+    final stopGeneration = setup.stopGeneration;
+    _reconnectTimer?.cancel();
+    _reconnectTimer = Timer(delay, () async {
+      if (!mounted ||
+          setup.stopGeneration != stopGeneration ||
+          ref.read(coreStatusProvider) != CoreStatus.disconnected) {
+        return;
+      }
+      _reconnectAttempts++;
+      try {
+        await ref.read(coreActionProvider.notifier).restartCore();
+      } catch (_) {
+        // restartCore already banners its failure; onCrash schedules
+        // the next try if the tunnel stops again, and a start that
+        // fails without a stop event retries from here.
+        if (mounted &&
+            setup.stopGeneration == stopGeneration &&
+            ref.read(coreStatusProvider) == CoreStatus.disconnected) {
+          _scheduleReconnect();
+        }
+        return;
+      }
+      Timer(const Duration(minutes: 1), () {
+        if (ref.read(coreStatusProvider) == CoreStatus.connected) {
+          _reconnectAttempts = 0;
+        }
+      });
+    });
+  }
+
   @override
   Future<void> onCrash(String message) async {
     if (ref.read(coreStatusProvider) == CoreStatus.disconnected) {
       return;
     }
+    final wasRunning = ref.read(isStartProvider);
     ref.read(coreStatusProvider.notifier).value = CoreStatus.disconnected;
     ref.read(coreStopReasonProvider.notifier).value = message;
     ref.read(setupActionProvider.notifier).onCoreLost();
-    if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+    commonPrint.log(
+      'core lost while running=$wasRunning: $message',
+      logLevel: LogLevel.warning,
+    );
+    if (system.isIOS && wasRunning) {
+      _scheduleReconnect();
+    } else if (WidgetsBinding.instance.lifecycleState ==
+        AppLifecycleState.resumed) {
       dialogs.showBanner(message, level: BannerLevel.error);
     }
     super.onCrash(message);

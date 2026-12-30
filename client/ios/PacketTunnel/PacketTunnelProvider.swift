@@ -31,6 +31,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
 
     private let eventLock = NSLock()
     private var bufferedEvents: [String] = []
+    private var pollCount = 0
 
     private var groupHome: URL? {
         FileManager.default.containerURL(
@@ -253,6 +254,10 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         with reason: NEProviderStopReason,
         completionHandler: @escaping () -> Void
     ) {
+        // Leave the stop reason and memory headroom where the app
+        // reads it for the disconnected banner; a jetsam kill never
+        // reaches here, so the last alive note below is its trace.
+        recordError(stageNote("stopTunnel reason \(reason.rawValue)"))
         CoreBridge.stopTun()
         CoreBridge.setEventListener(nil)
         completionHandler()
@@ -286,6 +291,10 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         case "getTotalTraffic":
             invokeCoreMethod("traffic.total", completionHandler)
         case "pollEvents":
+            pollCount += 1
+            if pollCount % 60 == 0 {
+                recordError(stageNote("alive"))
+            }
             let events = drainEvents()
             completionHandler?(
                 try? JSONSerialization.data(

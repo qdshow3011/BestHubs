@@ -28,6 +28,20 @@ enum AutoConnectPhase {
   cancelled,
 }
 
+/// Backoff before each automatic tunnel reconnect after an unexpected
+/// stop (extension killed, system回收): five tries over about a minute,
+/// then the disconnected state and its reason stay for the user.
+/// A manual disconnect cancels the pending try (stop generation), so
+/// this never overrides the user.
+Duration? tunnelReconnectDelay(int attempt) => switch (attempt) {
+  0 => const Duration(seconds: 2),
+  1 => const Duration(seconds: 5),
+  2 => const Duration(seconds: 10),
+  3 => const Duration(seconds: 20),
+  4 => const Duration(seconds: 40),
+  _ => null,
+};
+
 enum AutoConnectDecision {
   notNeeded,
   alreadyConnected,

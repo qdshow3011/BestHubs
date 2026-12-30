@@ -186,16 +186,32 @@ extension ProfileExtension on Profile {
     final response = await request.getFileResponseForUrl(url);
     final disposition = response.headers.value('content-disposition');
     final userinfo = response.headers.value('subscription-userinfo');
-    return copyWith(
+    final bytes = decompressUnlabeled(response.data ?? Uint8List(0));
+    final updated = copyWith(
       label: label.takeFirstValid([
         getFileNameForDisposition(disposition),
         defaultLabel,
       ]),
       subscriptionInfo: SubscriptionInfo.formHString(userinfo),
-    ).saveFile(
-      decompressUnlabeled(response.data ?? Uint8List(0)),
-      validate: validate,
     );
+    // The silent 10-minute node sync re-downloads the subscription
+    // even when nothing changed; validating it in the core and
+    // re-applying the profile each round is pure load on the iOS
+    // tunnel extension. Identical bytes keep the running config.
+    final current = await _getFile(false);
+    if (await current.exists() &&
+        _sameBytes(await current.readAsBytes(), bytes)) {
+      return updated.copyWith(lastUpdateDate: DateTime.now());
+    }
+    return updated.saveFile(bytes, validate: validate);
+  }
+
+  static bool _sameBytes(List<int> a, List<int> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
   }
 
   Future<Profile> saveFile(

@@ -28,7 +28,14 @@ class _DelayTestJob {
 class ProxiesAction extends _$ProxiesAction {
   CoreController get _core => ref.read(coreHandlerProvider);
 
-  final TaskPool _delayTestPool = TaskPool(maxConcurrentDelayTests);
+  // The iOS core runs in the packet-tunnel extension under a jetsam
+  // limit near 50 MB: 32 concurrent TLS probes through distinct
+  // nodes, on top of the tunnel and health checks, can get the
+  // extension killed and the VPN dropped. Six still tests every
+  // node, just in smaller waves.
+  final TaskPool _delayTestPool = TaskPool(
+    system.isIOS ? 6 : maxConcurrentDelayTests,
+  );
 
   final List<_DelayTestJob> _delayTestJobs = [];
 
@@ -81,7 +88,11 @@ class ProxiesAction extends _$ProxiesAction {
   /// The 10-minute auto test only ticks while it could actually run
   /// (foreground, connection up); the timer is not left running idle.
   void _syncAutoDelayTestTimer() {
-    final eligible = ref.read(appVisibleProvider) && _switchReady;
+    // No automatic all-node test on iOS: the 10-minute foreground
+    // sweep was one of the periodic loads that could kill the
+    // tunnel extension. Manual 连通性测试 still tests every node.
+    final eligible =
+        !system.isIOS && ref.read(appVisibleProvider) && _switchReady;
     if (eligible && _autoDelayTestTimer == null) {
       _autoDelayTestTimer = Timer.periodic(
         autoDelayTestInterval,
