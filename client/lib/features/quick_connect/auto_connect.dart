@@ -210,6 +210,14 @@ class AutoConnectNotifier extends Notifier<AutoConnectState> {
     );
   }
 
+  /// Logout reset (v0.2.39): no manual node, no phase or message
+  /// from the previous account survives; auto-reconnect stays
+  /// suppressed until the next manual connect.
+  void resetSession() {
+    state = AutoConnectState(enabled: state.enabled, manualDisconnected: true);
+    unawaited(_persist());
+  }
+
   void markManualConnect() {
     if (!state.manualDisconnected) return;
     state = state.copyWith(manualDisconnected: false);

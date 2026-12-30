@@ -14,6 +14,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:shtong/features/quick_connect/auto_connect.dart';
 import 'package:shtong/features/quick_connect/logic.dart';
+import 'package:shtong/features/quick_connect/session_reset.dart';
 
 import 'balance_view.dart';
 import 'api_client.dart';
@@ -178,7 +179,7 @@ class _XboardAccountView extends ConsumerWidget {
                 unawaited(
                   globalState
                       .safeRun(
-                        () => notifier.logout(),
+                        () => logoutWithReset(ref),
                         silence: false,
                         title: appLocalizations.xboardLogout,
                       )
@@ -232,7 +233,6 @@ class _XboardAuthView extends ConsumerStatefulWidget {
 }
 
 class _XboardAuthViewState extends ConsumerState<_XboardAuthView> {
-  late final TextEditingController _urlController;
   late final TextEditingController _emailController;
   late final TextEditingController _passwordController;
   late final TextEditingController _confirmPasswordController;
@@ -245,9 +245,7 @@ class _XboardAuthViewState extends ConsumerState<_XboardAuthView> {
   final _codeFocus = FocusNode();
   var _mode = _XboardAuthMode.login;
   var _saving = false;
-  var _advancedExpanded = false;
   String? _error;
-  String? _urlError;
   String? _emailError;
   String? _passwordError;
   String? _confirmError;
@@ -255,7 +253,6 @@ class _XboardAuthViewState extends ConsumerState<_XboardAuthView> {
   @override
   void initState() {
     super.initState();
-    _urlController = TextEditingController(text: widget.baseUrl);
     _emailController = TextEditingController();
     _passwordController = TextEditingController();
     _confirmPasswordController = TextEditingController();
@@ -265,7 +262,6 @@ class _XboardAuthViewState extends ConsumerState<_XboardAuthView> {
 
   @override
   void dispose() {
-    _urlController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
@@ -300,15 +296,11 @@ class _XboardAuthViewState extends ConsumerState<_XboardAuthView> {
   Future<void> _submit() async {
     if (_saving) return;
     final appLocalizations = context.appLocalizations;
-    final url = _urlController.text.trim();
+    final url = widget.baseUrl.trim();
     final email = _emailController.text.trim();
     final password = _passwordController.text;
     if (!isValidPanelBaseUrl(url)) {
-      setState(() {
-        _error = appLocalizations.xboardInvalidPanelUrl;
-        _urlError = appLocalizations.xboardInvalidPanelUrl;
-        _advancedExpanded = true;
-      });
+      setState(() => _error = appLocalizations.xboardInvalidPanelUrl);
       return;
     }
     if (email.isEmpty) {
@@ -324,7 +316,6 @@ class _XboardAuthViewState extends ConsumerState<_XboardAuthView> {
     setState(() {
       _saving = true;
       _error = null;
-      _urlError = null;
       _emailError = null;
       _passwordError = null;
       _confirmError = null;
@@ -587,14 +578,6 @@ class _XboardAuthViewState extends ConsumerState<_XboardAuthView> {
               ),
             ),
           ),
-        if (isPureVpnFlavor)
-          Text(
-            localizeZh(sharedAccountNote),
-            style: AppTextStyle.footnote
-                .of(context)
-                .copyWith(color: context.colorScheme.onSurfaceVariant),
-          ),
-        _advancedSettings(context),
       ],
     );
     return LayoutBuilder(
@@ -632,66 +615,6 @@ class _XboardAuthViewState extends ConsumerState<_XboardAuthView> {
           ),
         );
       },
-    );
-  }
-
-  Widget _advancedSettings(BuildContext context) {
-    final l10n = context.appLocalizations;
-    final colorScheme = context.colorScheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        PressSurface(
-          fill: Colors.transparent,
-          shape: AppShape.all(16),
-          onPressed: () =>
-              setState(() => _advancedExpanded = !_advancedExpanded),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Row(
-              spacing: 8,
-              children: [
-                GlyphIcon(
-                  AppGlyphs.settings,
-                  size: 18,
-                  color: colorScheme.onSurfaceVariant,
-                ),
-                Expanded(
-                  child: Text(
-                    context.appLocalizations.advancedSettings,
-                    style: AppTextStyle.footnote
-                        .of(context, emphasized: true)
-                        .copyWith(color: colorScheme.onSurfaceVariant),
-                  ),
-                ),
-                GlyphIcon(
-                  _advancedExpanded
-                      ? AppGlyphs.chevronUp
-                      : AppGlyphs.chevronDown,
-                  size: 18,
-                  color: colorScheme.onSurfaceVariant,
-                ),
-              ],
-            ),
-          ),
-        ),
-        if (_advancedExpanded)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: _AuthField(
-              label: l10n.xboardPanelUrl,
-              controller: _urlController,
-              glyph: AppGlyphs.link,
-              hintText: l10n.xboardPanelUrlHint,
-              errorText: _urlError,
-              enabled: !_saving,
-              keyboardType: TextInputType.url,
-              textInputAction: TextInputAction.done,
-              inputFormatters: TextInputLimits.limit(TextInputLimits.url),
-              onSubmitted: (_) => unawaited(_submit()),
-            ),
-          ),
-      ],
     );
   }
 }
@@ -747,7 +670,6 @@ class _AuthField extends StatefulWidget {
     this.keyboardType,
     this.textInputAction,
     this.autofillHints,
-    this.inputFormatters,
     this.onSubmitted,
   });
 
@@ -762,7 +684,6 @@ class _AuthField extends StatefulWidget {
   final TextInputType? keyboardType;
   final TextInputAction? textInputAction;
   final Iterable<String>? autofillHints;
-  final List<TextInputFormatter>? inputFormatters;
   final ValueChanged<String>? onSubmitted;
 
   @override
@@ -802,7 +723,6 @@ class _AuthFieldState extends State<_AuthField> {
             autocorrect: false,
             enableSuggestions: !widget.obscure,
             autofillHints: widget.autofillHints,
-            inputFormatters: widget.inputFormatters,
             onSubmitted: widget.onSubmitted,
             decoration: InputDecoration(
               hintText: widget.hintText,

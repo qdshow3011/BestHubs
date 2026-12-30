@@ -305,6 +305,15 @@ String? regionCodeOf({
   String name = '',
 }) {
   final haystacks = [region, ...tags, name];
+  // Upstream names flag Taiwan/Hong Kong/Macao nodes with the CN
+  // flag; the explicit place name wins over that flag, otherwise
+  // every such node is misread as a mainland exit and hidden from
+  // the general scene (v0.2.39).
+  for (final code in const ['TW', 'HK', 'MO']) {
+    for (final haystack in haystacks) {
+      if (_matchesRegionCode(code, haystack)) return code;
+    }
+  }
   for (final haystack in haystacks) {
     final flag = _flagRegionCode(haystack);
     if (flag != null) return flag;

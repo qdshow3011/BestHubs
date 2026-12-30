@@ -45,6 +45,12 @@ class AiAppNotifier extends Notifier<AiApp> {
     }
   }
 
+  void reset() {
+    _touched = true;
+    state = AiApp.general;
+    unawaited(Preferences().saveAiApp(AiApp.general.storageKey));
+  }
+
   void select(AiApp app) {
     _touched = true;
     state = app;
@@ -73,6 +79,12 @@ class AiTaskNotifier extends Notifier<AiTask> {
     state = AiTaskInfo.fromStorageKey(stored);
   }
 
+  void reset() {
+    _touched = true;
+    state = AiTask.none;
+    unawaited(Preferences().saveAiTask(AiTask.none.storageKey));
+  }
+
   void select(AiTask task) {
     _touched = true;
     state = task;
@@ -97,6 +109,8 @@ class SceneVerifyNotifier extends Notifier<SceneVerifyState> {
       verifiedAt: {...state.verifiedAt, nodeName: time},
     );
   }
+
+  void clear() => state = const SceneVerifyState();
 
   void recordFailure(String nodeName, {DateTime? at}) {
     final time = at ?? DateTime.now();
@@ -135,6 +149,13 @@ class ProxyMarksNotifier extends Notifier<ProxyMarks> {
     );
     if (!ref.mounted || _touched) return;
     state = marks;
+  }
+
+  void clear() {
+    _touched = true;
+    state = const ProxyMarks();
+    unawaited(Preferences().saveFavoriteProxies(const []));
+    unawaited(Preferences().saveRecentProxies(const []));
   }
 
   void toggleFavorite(String name) {
@@ -185,6 +206,8 @@ class OverseasScenarioNotifier extends Notifier<OverseasScenario> {
     if (!ref.mounted || _touched) return;
     state = OverseasScenarioInfo.fromStorageKey(stored);
   }
+
+  void reset() => select(OverseasScenario.general);
 
   void select(OverseasScenario scenario) {
     _touched = true;
@@ -237,6 +260,12 @@ class SceneNodeMemoryNotifier extends Notifier<SceneNodeMemories> {
     state = state.withMemory(scenario, null);
     unawaited(Preferences().saveSceneNodeMemory(state.encode()));
   }
+
+  void clearAll() {
+    _touched = true;
+    state = const SceneNodeMemories();
+    unawaited(Preferences().saveSceneNodeMemory(state.encode()));
+  }
 }
 
 final sceneNodeMemoryProvider =
@@ -272,6 +301,12 @@ class FocusedNodeNotifier extends Notifier<String?> {
     final stored = await Preferences().getFocusedNode();
     if (!ref.mounted || _touched) return;
     if (stored != null && stored.isNotEmpty) state = stored;
+  }
+
+  void clear() {
+    _touched = true;
+    state = null;
+    unawaited(Preferences().saveFocusedNode(null));
   }
 
   void focus(String name) {

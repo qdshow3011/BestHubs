@@ -11,6 +11,7 @@ import 'package:shtong/features/quick_connect/scene_availability.dart';
 import 'package:shtong/features/quick_connect/scene_pick.dart';
 import 'package:shtong/features/quick_connect/state.dart';
 import 'package:shtong/features/xboard/balance_view.dart';
+import 'package:shtong/features/xboard/beta_view.dart';
 import 'package:shtong/features/xboard/models.dart';
 import 'package:shtong/features/xboard/state.dart';
 import 'package:shtong/models/models.dart';
@@ -79,6 +80,8 @@ class _HomeViewState extends ConsumerState<HomeView> {
   var _testGeneration = 0;
   String? _testStep;
   var _testResults = <({String text, bool ok})>[];
+  int? _betaStreak;
+  var _betaHintDismissed = false;
 
   @override
   void initState() {
@@ -108,7 +111,17 @@ class _HomeViewState extends ConsumerState<HomeView> {
             .read(sceneAvailabilityProvider.notifier)
             .sweep(ref.read(overseasScenarioProvider).canonical),
       );
+      unawaited(_loadBetaStreak());
     });
+  }
+
+  Future<void> _loadBetaStreak() async {
+    try {
+      final overview = await ref.read(xboardProvider.notifier).betaOverview();
+      if (!mounted) return;
+      final streak = overview['streak'];
+      if (streak is num) setState(() => _betaStreak = streak.toInt());
+    } catch (_) {}
   }
 
   @override
@@ -510,6 +523,32 @@ class _HomeViewState extends ConsumerState<HomeView> {
                         onChanged: _setRunning,
                       ),
                       DecorationListItem(
+                        leading: GlyphIcon(
+                          connection == HomeConnectionState.disconnected
+                              ? AppGlyphs.vpn
+                              : AppGlyphs.close,
+                        ),
+                        title: Text(
+                          localizeZh(
+                            connection == HomeConnectionState.disconnected
+                                ? '启动连接'
+                                : connection == HomeConnectionState.connecting
+                                ? '连接中，点击断开连接'
+                                : '断开连接',
+                          ),
+                        ),
+                        subtitle: Text(
+                          localizeZh(
+                            connection == HomeConnectionState.disconnected
+                                ? '点按后按当前场景与节点真实启动 VPN'
+                                : '点按后真实停止 VPN，状态以系统隧道为准',
+                          ),
+                        ),
+                        onPressed: () => _setRunning(
+                          connection == HomeConnectionState.disconnected,
+                        ),
+                      ),
+                      DecorationListItem(
                         leading: const GlyphIcon(AppGlyphs.rules),
                         title: Text(l10n.homeRoutingRule),
                         subtitle: Text(
@@ -606,6 +645,25 @@ class _HomeViewState extends ConsumerState<HomeView> {
               ),
               if (accountStrip != null)
                 HomeFocusBlock(order: 2, child: accountStrip),
+              if (_betaStreak != null && !_betaHintDismissed)
+                generateSection(
+                  items: [
+                    DecorationListItem(
+                      leading: const GlyphIcon(AppGlyphs.addCircle),
+                      title: Text(
+                        localizeZh('内测奖励：连续使用第 $_betaStreak 天，满 7 天得 +7天+10GB'),
+                      ),
+                      subtitle: Text(localizeZh('点按查看内测奖励与进度')),
+                      trailing: GestureDetector(
+                        onTap: () => setState(() => _betaHintDismissed = true),
+                        child: const GlyphIcon(AppGlyphs.close),
+                      ),
+                      onPressed: () => unawaited(
+                        BaseNavigator.push(context, const BetaRewardsView()),
+                      ),
+                    ),
+                  ],
+                ),
               HomeFocusBlock(
                 order: 3,
                 child: _nodeSection(context, selection?.node),
@@ -695,7 +753,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
     );
     final query = _nodeQuery.trim();
     if (query.isNotEmpty) nodes = filterCatalog(nodes, query);
-    _visibleNodeNames = [for (final node in nodes.take(120)) node.name];
+    _visibleNodeNames = [for (final node in nodes) node.name];
     return generateSection(
       title: l10n.homeAllNodes,
       items: [
@@ -707,15 +765,29 @@ class _HomeViewState extends ConsumerState<HomeView> {
             onChanged: (value) => setState(() => _nodeQuery = value),
           ),
         ),
+        DecorationListItem(
+          title: Text(
+            localizeZh(
+              '共 ${catalog.length} 个节点，当前场景显示 ${nodes.length} 个'
+              '${catalog.length > nodes.length ? '（其余为当前场景不支持或维护中，切换场景可见）' : ''}',
+            ),
+          ),
+        ),
         if (nodes.isEmpty)
           DecorationListItem(
             title: Text(
-              query.isEmpty && catalog.isNotEmpty
+              query.isNotEmpty
+                  ? l10n.homeNoNodes
+                  : catalog.isNotEmpty
                   ? localizeZh('当前场景暂无可用节点，请切换场景或重新连接探测。')
+                  : xboard.servers.isNotEmpty
+                  ? localizeZh(
+                      '节点数据解析异常：账号有 ${xboard.servers.length} 个节点但列表为空，请重新登录或报告问题。',
+                    )
                   : l10n.homeNoNodes,
             ),
           ),
-        for (final node in nodes.take(120))
+        for (final node in nodes)
           _nodeRow(
             context,
             scenario: scenario,

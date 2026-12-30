@@ -70,7 +70,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
   }
 
-  testWidgets('brand head, segmented modes, advanced settings folded', (
+  testWidgets('brand head, segmented modes, no note or advanced settings', (
     tester,
   ) async {
     await pumpAuth(tester);
@@ -79,12 +79,9 @@ void main() {
     expect(find.text('AI应用加速器'), findsNothing);
     expect(find.text('账号'), findsWidgets);
     expect(find.text('忘记密码'), findsOneWidget);
-    expect(find.text('高级设置'), findsOneWidget);
+    expect(find.text('高级设置'), findsNothing);
+    expect(find.textContaining('账号与余额独立'), findsNothing);
     expect(find.text('https://panel.example.com'), findsNothing);
-
-    await tester.tap(find.text('高级设置'));
-    await tester.pump();
-    expect(find.text('https://panel.example.com'), findsOneWidget);
   });
 
   testWidgets('register shows confirm password and optional invite', (

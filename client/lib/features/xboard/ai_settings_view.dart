@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:shtong/common/common.dart';
 import 'package:shtong/l10n/l10n.dart';
 import 'package:shtong/features/form/form.dart';
+import 'package:shtong/features/quick_connect/session_reset.dart';
 import 'package:shtong/models/models.dart';
 import 'package:shtong/providers/providers.dart';
 import 'package:shtong/state.dart';
@@ -203,9 +204,7 @@ class _AiSettingsViewState extends ConsumerState<AiSettingsView> {
                               ),
                               onPressed: () => unawaited(
                                 globalState.safeRun(
-                                  () => ref
-                                      .read(xboardProvider.notifier)
-                                      .logout(),
+                                  () => logoutWithReset(ref),
                                   silence: false,
                                   title: l10n.xboardLogout,
                                 ),

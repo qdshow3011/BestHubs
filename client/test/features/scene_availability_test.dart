@@ -45,10 +45,12 @@ void main() {
   test('other scenes carry their own targets', () {
     expect(sceneTargetsFor(OverseasScenario.general).urls, [
       'https://www.google.com',
+      'https://cp.cloudflare.com/generate_204',
     ]);
     expect(sceneTargetsFor(OverseasScenario.work).urls, [
       'https://www.google.com',
       'https://github.com',
+      'https://cp.cloudflare.com/generate_204',
     ]);
   });
 

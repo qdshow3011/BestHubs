@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:shtong/common/common.dart';
 import 'package:shtong/enum/enum.dart';
 import 'package:shtong/features/quick_connect/feature_hub.dart';
+import 'package:shtong/features/quick_connect/session_reset.dart';
 import 'package:shtong/features/xboard/devices_view.dart';
 import 'package:shtong/features/xboard/state.dart';
 import 'package:shtong/l10n/l10n.dart';
@@ -194,7 +195,7 @@ class _ToolViewState extends ConsumerState<ToolsView> {
               ),
               onPressed: () => unawaited(
                 globalState.safeRun(
-                  () => ref.read(xboardProvider.notifier).logout(),
+                  () => logoutWithReset(ref),
                   silence: false,
                   title: l10n.xboardLogout,
                 ),

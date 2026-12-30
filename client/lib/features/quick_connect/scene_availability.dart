@@ -41,12 +41,19 @@ class SceneNodeVerdict {
   /// Why unavailable, in plain language (region policy / probe).
   final String? reason;
 
-  bool get fresh =>
-      checkedAt != null &&
-      DateTime.now().difference(checkedAt!) < sceneAvailabilityFreshFor;
+  bool get fresh {
+    if (checkedAt == null) return false;
+    // A failed verdict hides the node, so it expires fast and the
+    // next sweep re-probes; a pass may stand the full window.
+    final window = availability == SceneAvailability.unavailable
+        ? sceneAvailabilityUnavailableFreshFor
+        : sceneAvailabilityFreshFor;
+    return DateTime.now().difference(checkedAt!) < window;
+  }
 }
 
 const sceneAvailabilityFreshFor = Duration(minutes: 30);
+const sceneAvailabilityUnavailableFreshFor = Duration(minutes: 5);
 const sceneAvailabilityConcurrency = 6;
 
 /// Pure verdict from per-target probe delays (null = unreachable).
@@ -190,6 +197,12 @@ class SceneAvailabilityNotifier extends Notifier<SceneAvailabilityState> {
   @override
   SceneAvailabilityState build() => const SceneAvailabilityState();
 
+  void clear() {
+    _generation++;
+    _sweepingScenario = null;
+    state = const SceneAvailabilityState();
+  }
+
   List<CatalogNode> _catalog() {
     final delayMap = ref.read(delayDataSourceProvider);
     return buildNodeCatalog(
@@ -259,16 +272,25 @@ class SceneAvailabilityNotifier extends Notifier<SceneAvailabilityState> {
     Future<void> worker() async {
       while (index < candidates.length) {
         final node = candidates[index++];
-        final delays = await Future.wait([
+        Future<List<int?>> probeAll(Duration timeout) => Future.wait([
           for (final url in targets.urls)
-            probe(proxyName: node.name, testUrl: url)
-                .timeout(sceneVerifyTimeout, onTimeout: () => null)
+            probe(proxyName: node.name, testUrl: url, timeout: timeout)
+                .timeout(timeout, onTimeout: () => null)
                 .catchError((Object _) => null),
         ]);
-        final verdict = evaluateSceneVerdict(
-          delays: delays,
+        var verdict = evaluateSceneVerdict(
+          delays: await probeAll(sceneVerifyTimeout),
           minPass: targets.minPass,
         );
+        if (verdict.availability == SceneAvailability.unavailable) {
+          // One slower retry before hiding the node: a single 3s
+          // probe under sweep concurrency marked many healthy
+          // general-scene nodes unavailable (v0.2.39).
+          verdict = evaluateSceneVerdict(
+            delays: await probeAll(const Duration(seconds: 6)),
+            minPass: targets.minPass,
+          );
+        }
         results[node.name] = verdict;
         // Publish each verdict as it lands: waiting for all nodes
         // left the list unsorted and apparently stuck for minutes.

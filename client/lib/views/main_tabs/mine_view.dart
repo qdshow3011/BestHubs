@@ -4,7 +4,9 @@ import 'package:shtong/common/common.dart';
 import 'package:shtong/features/quick_connect/announcements_view.dart';
 import 'package:shtong/features/quick_connect/auto_connect.dart';
 import 'package:shtong/features/quick_connect/help_view.dart';
+import 'package:shtong/features/quick_connect/session_reset.dart';
 import 'package:shtong/features/xboard/balance_view.dart';
+import 'package:shtong/features/xboard/beta_view.dart';
 import 'package:shtong/features/xboard/billing_view.dart';
 import 'package:shtong/features/xboard/invite_view.dart';
 import 'package:shtong/features/xboard/models.dart';
@@ -105,6 +107,18 @@ class _MineViewState extends ConsumerState<MineView> {
                 widget: const XboardInviteView(),
               ),
               ListItem.open(
+                leading: const GlyphIcon(AppGlyphs.addCircle),
+                title: Text(localizeZh('内测奖励')),
+                subtitle: Text(localizeZh('赠送天数与流量、连续进度、邀请与账本')),
+                widget: const BetaRewardsView(),
+              ),
+              ListItem.open(
+                leading: const GlyphIcon(AppGlyphs.send),
+                title: Text(localizeZh('内测反馈')),
+                subtitle: Text(localizeZh('有效问题 +7天+10GB，Bug +3天+5GB')),
+                widget: const BetaFeedbackView(),
+              ),
+              ListItem.open(
                 leading: const GlyphIcon(AppGlyphs.info),
                 title: Text(l10n.announcements),
                 trailing: announcements > 0 ? Text('$announcements') : null,
@@ -155,7 +169,7 @@ class _MineViewState extends ConsumerState<MineView> {
                         .markManualDisconnect();
                     unawaited(
                       globalState.safeRun(
-                        () => ref.read(xboardProvider.notifier).logout(),
+                        () => logoutWithReset(ref),
                         silence: false,
                         title: l10n.xboardLogout,
                       ),

@@ -401,12 +401,28 @@ class Xboard extends _$Xboard {
   /// outlive the session, and only then is the session cleared.
   /// The startup gate watches `authed` and returns to the login
   /// page on the true-to-false transition.
-  Future<void> logout() async {
-    final subscribeUrl = state.subscribe?.subscribeUrl ?? '';
+  /// Phase 1 of logout (v0.2.39): really stop the VPN — including
+  /// from the connecting state — and read the tunnel status back.
+  /// Only a confirmed disconnected state lets logout proceed; a
+  /// stop that does not settle aborts with the session intact.
+  Future<void> disconnectForLogout() async {
     if (ref.read(isStartProvider) ||
-        ref.read(coreStatusProvider) == CoreStatus.connected) {
+        ref.read(coreStatusProvider) != CoreStatus.disconnected) {
       await ref.read(setupActionProvider.notifier).setRunning(false);
     }
+    final deadline = DateTime.now().add(const Duration(seconds: 15));
+    while (ref.read(isStartProvider) ||
+        ref.read(coreStatusProvider) != CoreStatus.disconnected) {
+      if (DateTime.now().isAfter(deadline)) {
+        throw XboardException(localizeZh('VPN 断开失败，已取消退出登录，请先手动断开连接后重试'));
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    }
+  }
+
+  Future<void> logout() async {
+    await disconnectForLogout();
+    final subscribeUrl = state.subscribe?.subscribeUrl ?? '';
     if (subscribeUrl.isNotEmpty) {
       final profiles = ref.read(profilesProvider);
       for (final profile in profiles) {
@@ -423,6 +439,15 @@ class Xboard extends _$Xboard {
     _dropClient();
     state = XboardState(baseUrl: state.baseUrl, initialized: true);
   }
+
+  Future<Map<String, Object?>> betaOverview() =>
+      _guarded(() => _api().betaOverview());
+
+  Future<List<Map<String, Object?>>> betaReports() =>
+      _guarded(() => _api().betaReports());
+
+  Future<Map<String, Object?>> betaSubmitReport(Map<String, Object?> body) =>
+      _guarded(() => _api().betaSubmitReport(body));
 
   Future<void> refreshUserInfo() async {
     final info = await _guarded(() => _api().userInfo());

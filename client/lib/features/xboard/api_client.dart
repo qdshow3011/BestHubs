@@ -843,6 +843,16 @@ class XboardApiClient {
     });
   }
 
+  /// 内测奖励（2026-12-30 定稿）：概览/报告列表/提交报告。
+  Future<Map<String, Object?>> betaOverview() =>
+      _get('/api/v1/user/beta/overview');
+
+  Future<List<Map<String, Object?>>> betaReports() =>
+      _getList('/api/v1/user/beta/reports');
+
+  Future<Map<String, Object?>> betaSubmitReport(Map<String, Object?> body) =>
+      _post('/api/v1/user/beta/reports', body);
+
   Future<XboardInviteInfo> inviteFetch() async {
     return XboardInviteInfo.fromJson(await _get('/api/v1/user/invite/fetch'));
   }

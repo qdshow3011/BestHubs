@@ -32,11 +32,15 @@ class SceneTargets {
 
 const builtinSceneTargets = <OverseasScenario, SceneTargets>{
   OverseasScenario.general: SceneTargets(
-    urls: ['https://www.google.com'],
+    urls: ['https://www.google.com', 'https://cp.cloudflare.com/generate_204'],
     minPass: 1,
   ),
   OverseasScenario.work: SceneTargets(
-    urls: ['https://www.google.com', 'https://github.com'],
+    urls: [
+      'https://www.google.com',
+      'https://github.com',
+      'https://cp.cloudflare.com/generate_204',
+    ],
     minPass: 1,
   ),
   OverseasScenario.ai: SceneTargets(
