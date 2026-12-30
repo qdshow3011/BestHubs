@@ -528,8 +528,8 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView>
                             () => ref
                                 .read(xboardProvider.notifier)
                                 .refreshPaymentMethods(
-                                platform: paymentPlatformTag,
-                              ),
+                                  platform: paymentPlatformTag,
+                                ),
                             silence: false,
                             title: appLocalizations.xboardPaymentMethod,
                           ),
