@@ -33,7 +33,8 @@ CERT_NAME = "BestHubs VPN CI"
 MAIN_BUNDLE_ID = "com.getbesthubs.vpn"
 PROFILES = [
     (MAIN_BUNDLE_ID, "BestHubs VPN CI App", "MAIN",
-     ["NETWORK_EXTENSIONS", "PERSONAL_VPN", "APP_GROUPS"]),
+     ["NETWORK_EXTENSIONS", "PERSONAL_VPN", "APP_GROUPS",
+      "ASSOCIATED_DOMAINS"]),
     ("com.getbesthubs.vpn.PacketTunnel", "BestHubs VPN CI Tunnel", "TUNNEL",
      ["NETWORK_EXTENSIONS", "APP_GROUPS"]),
 ]
