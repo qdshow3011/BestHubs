@@ -558,9 +558,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
                         subtitle: Text(
                           _testing
                               ? homeConnectivityParagraph(
-                                  [
-                                    '${l10n.homeConnectivityTesting}：$_testStep',
-                                  ],
+                                  ['${l10n.homeConnectivityTesting}：$_testStep'],
                                   chinese:
                                       Localizations.localeOf(
                                         context,
