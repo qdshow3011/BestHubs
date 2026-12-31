@@ -186,7 +186,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get logcat => 'Logcat';
 
   @override
-  String get logcatDesc => 'Logcat을 끄면 로그 항목이 숨겨집니다.';
+  String get logcatDesc => '';
 
   @override
   String get autoCheckUpdate => '업데이트 자동 확인';
@@ -404,8 +404,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get tabAnimation => '탭 애니메이션';
 
   @override
-  String get desc =>
-      '우리의 사명은 사용자에게 가장 빠르고 안정적인 VPN을 제공하는 것입니다!';
+  String get desc => '전 세계 중국인 사용자를 위한 빠르고 안정적인 VPN — 우리의 창업 약속입니다.';
 
   @override
   String get startVpn => 'VPN 시작 중…';
@@ -4258,7 +4257,6 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get xboardBalance => 'Balance';
 
-
   @override
   String get xboardRecharge => 'Recharge';
 
@@ -4469,8 +4467,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get xboardInviteInvited => 'Invited';
-
-
 
   @override
   String get xboardInviteCopy => 'Copy code';

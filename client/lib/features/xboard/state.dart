@@ -111,6 +111,8 @@ class XboardState {
   int get rechargeMinCents =>
       bootstrap?.rechargeMinCents ?? pricing?.minRechargeCents ?? 10000;
 
+  XboardBillingState? get billingState => bootstrap?.billingState;
+
   XboardPricing? get pricing =>
       rechargePricing ?? aiOverview?.pricing ?? bootstrap?.pricing;
 
@@ -463,8 +465,18 @@ class Xboard extends _$Xboard {
   Future<Map<String, Object?>> subscriptionResume() =>
       _guarded(() => _api().subscriptionResume());
 
-  Future<Map<String, Object?>> subscriptionChangePlan(String planCode) =>
-      _guarded(() => _api().subscriptionChangePlan(planCode));
+  Future<Map<String, Object?>> subscriptionChangePlan(
+    String planCode, {
+    bool confirmed = false,
+  }) => _guarded(
+    () => _api().subscriptionChangePlan(planCode, confirmed: confirmed),
+  );
+
+  Future<Map<String, Object?>> subscriptionCancelChangePlan() =>
+      _guarded(() => _api().subscriptionCancelChangePlan());
+
+  Future<Map<String, Object?>> subscriptionRenew({required bool confirmed}) =>
+      _guarded(() => _api().subscriptionRenew(confirmed: confirmed));
 
   Future<Map<String, Object?>> subscriptionAutoRenew(bool enabled) =>
       _guarded(() => _api().subscriptionAutoRenew(enabled));
@@ -587,6 +599,12 @@ class Xboard extends _$Xboard {
         error.toString();
   }
 
+  /// Re-reads bootstrap so billing_state copy on every page
+  /// follows an open/cancel/upgrade at once (v0.2.42).
+  Future<void> refreshBillingState() async {
+    _applyBootstrap(await _guarded(() => _api().bootstrap()));
+  }
+
   Future<void> refreshAppConfig() async {
     final config = await _guarded(() => _api().appConfigV2());
     state = state.copyWith(appConfig: config);
@@ -607,12 +625,11 @@ class Xboard extends _$Xboard {
       return running.then((_) => syncAccount(importProfile: true));
     }
     _syncingImports = importProfile;
-    return _syncing = _syncAccount(importProfile: importProfile).whenComplete(
-      () {
-        _syncing = null;
-        _syncingImports = false;
-      },
-    );
+    return _syncing = _syncAccount(importProfile: importProfile)
+        .whenComplete(() {
+          _syncing = null;
+          _syncingImports = false;
+        });
   }
 
   /// Syncs the panel account when the last successful sync is older than

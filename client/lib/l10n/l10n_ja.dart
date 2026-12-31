@@ -186,7 +186,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get logcat => 'ログキャプチャ';
 
   @override
-  String get logcatDesc => 'ログキャプチャを無効にすると、ログの入り口が非表示になります。';
+  String get logcatDesc => '';
 
   @override
   String get autoCheckUpdate => '更新の自動チェック';
@@ -405,8 +405,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get tabAnimation => 'タブアニメーション';
 
   @override
-  String get desc =>
-      '私たちの使命は、最速で最も安定したVPNをユーザーに届けることです！';
+  String get desc => '世界中の中国人ユーザーに高速で安定したVPNを — 私たちの創業の約束です。';
 
   @override
   String get startVpn => 'VPNを起動しています…';
@@ -4181,7 +4180,6 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get xboardBalance => 'Balance';
 
-
   @override
   String get xboardRecharge => 'Recharge';
 
@@ -4393,8 +4391,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get xboardInviteInvited => 'Invited';
-
-
 
   @override
   String get xboardInviteCopy => 'Copy code';

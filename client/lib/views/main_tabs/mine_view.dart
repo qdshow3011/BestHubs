@@ -45,6 +45,17 @@ class _MineViewState extends ConsumerState<MineView> {
   String _statusText(BuildContext context, XboardState state) {
     final l10n = context.appLocalizations;
     if (!state.authed) return l10n.registerOrLogin;
+    final billing = state.billingState;
+    if (billing != null &&
+        billing.isSubscribed &&
+        state.accountStatus != 'banned') {
+      return localizeZh(billing.line('account_subtitle'));
+    }
+    if (billing?.expiredNotice != null &&
+        state.accountStatus != 'trial' &&
+        state.accountStatus != 'banned') {
+      return localizeZh(billing!.expiredNotice!);
+    }
     return switch (state.accountStatus) {
       'trial' => l10n.accountStatusTrial,
       'banned' => l10n.accountStatusBanned,
@@ -93,8 +104,11 @@ class _MineViewState extends ConsumerState<MineView> {
                         l10n.accountStatusInsufficient
                       else
                         '${l10n.xboardBalance} ${formatCents(state.balanceCents!)}',
-                      // 方案十： unit price + HKD from synced pricing.
-                      localizeZh(xboardTrafficPriceLine(state.pricing)),
+                      if (state.billingState?.isSubscribed ?? false)
+                        localizeZh(state.billingState!.line('recharge_price'))
+                      else
+                        // 方案十： unit price + HKD from synced pricing.
+                        localizeZh(xboardTrafficPriceLine(state.pricing)),
                     ].join(' · '),
                   ),
                   widget: const XboardBalanceView(),
@@ -119,7 +133,16 @@ class _MineViewState extends ConsumerState<MineView> {
                 ListItem.open(
                   leading: const GlyphIcon(AppGlyphs.exchanges),
                   title: Text(localizeZh('订阅')),
-                  subtitle: Text(localizeZh('三档套餐，年订阅按月扣费')),
+                  subtitle: Text(
+                    localizeZh(
+                      state.billingState
+                                  ?.line('subscription_subtitle')
+                                  .isNotEmpty ==
+                              true
+                          ? state.billingState!.line('subscription_subtitle')
+                          : '三档套餐，年订阅按年扣费',
+                    ),
+                  ),
                   widget: const SubscriptionView(),
                 ),
                 ListItem.open(

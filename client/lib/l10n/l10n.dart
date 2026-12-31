@@ -466,7 +466,7 @@ abstract class AppLocalizations {
   /// No description provided for @logcatDesc.
   ///
   /// In en, this message translates to:
-  /// **'Turning off Logcat hides the logs entry.'**
+  /// **''**
   String get logcatDesc;
 
   /// No description provided for @autoCheckUpdate.
@@ -886,7 +886,7 @@ abstract class AppLocalizations {
   /// No description provided for @desc.
   ///
   /// In en, this message translates to:
-  /// **'Our mission: give users the fastest, most stable VPN!'**
+  /// **'Fast, stable VPN for Chinese users everywhere — our founding promise.'**
   String get desc;
 
   /// No description provided for @startVpn.
@@ -7711,7 +7711,6 @@ abstract class AppLocalizations {
   /// **'Balance'**
   String get xboardBalance;
 
-
   /// No description provided for @xboardRecharge.
   ///
   /// In en, this message translates to:
@@ -8033,7 +8032,7 @@ abstract class AppLocalizations {
   /// No description provided for @xboardTickets.
   ///
   /// In en, this message translates to:
-  /// **'Tickets / Support'**
+  /// **'Tickets'**
   String get xboardTickets;
 
   /// No description provided for @xboardTicketNew.
@@ -8125,8 +8124,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Invited'**
   String get xboardInviteInvited;
-
-
 
   /// No description provided for @xboardInviteCopy.
   ///
@@ -11502,7 +11499,7 @@ abstract class AppLocalizations {
   /// No description provided for @mineBalanceRecharge.
   ///
   /// In en, this message translates to:
-  /// **'Balance & recharge'**
+  /// **'Recharge'**
   String get mineBalanceRecharge;
 
   /// No description provided for @mineBilling.

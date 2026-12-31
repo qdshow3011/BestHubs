@@ -13,8 +13,10 @@ import 'latency_report.dart';
 import 'models.dart';
 import 'traffic_report.dart';
 
-typedef LatencyReportClientFactory =
-    XboardApiClient Function({required String baseUrl, String? authData});
+typedef LatencyReportClientFactory = XboardApiClient Function({
+  required String baseUrl,
+  String? authData,
+});
 
 /// Builds the panel client a latency report is sent through. Tests override
 /// it with a client backed by a Dio that answers from fixtures.
@@ -862,7 +864,7 @@ class XboardApiClient {
   Future<Map<String, Object?>> rewardFirstConnect() =>
       _post('/api/v1/user/reward/first-connect', const {});
 
-  /// 年订阅按月扣费（总开关关时 entry_open=false 明示待生效）。
+  /// 年订阅按年扣费（总开关关时 entry_open=false 明示待生效）。
   Future<Map<String, Object?>> subscriptionOverview() =>
       _get('/api/v1/user/subscription/overview');
 
@@ -880,8 +882,19 @@ class XboardApiClient {
   Future<Map<String, Object?>> subscriptionResume() =>
       _post('/api/v1/user/subscription/resume', const {});
 
-  Future<Map<String, Object?>> subscriptionChangePlan(String planCode) =>
-      _post('/api/v1/user/subscription/change-plan', {'plan_code': planCode});
+  Future<Map<String, Object?>> subscriptionChangePlan(
+    String planCode, {
+    bool confirmed = false,
+  }) => _post('/api/v1/user/subscription/change-plan', {
+    'plan_code': planCode,
+    'confirmed': confirmed,
+  });
+
+  Future<Map<String, Object?>> subscriptionCancelChangePlan() =>
+      _post('/api/v1/user/subscription/cancel-change-plan', const {});
+
+  Future<Map<String, Object?>> subscriptionRenew({required bool confirmed}) =>
+      _post('/api/v1/user/subscription/renew', {'confirmed': confirmed});
 
   Future<Map<String, Object?>> subscriptionAutoRenew(bool enabled) =>
       _post('/api/v1/user/subscription/auto-renew', {'enabled': enabled});
@@ -1379,8 +1392,10 @@ class XboardApiClient {
           for (final item in items)
             if (xboardAsMap(item) case final map?)
               if (xboardAsString(map['word']).isNotEmpty)
-                xboardAsString(map['word']).toLowerCase():
-                    aiWordProgressFromServerItem(map),
+                xboardAsString(map['word'])
+                    .toLowerCase(): aiWordProgressFromServerItem(
+                  map,
+                ),
       },
       dailyGoal: (state?['daily_goal'] as num?)?.toInt(),
       history: {

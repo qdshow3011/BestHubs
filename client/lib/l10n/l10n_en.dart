@@ -187,7 +187,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get logcat => 'Logcat';
 
   @override
-  String get logcatDesc => 'Turning off Logcat hides the logs entry.';
+  String get logcatDesc => '';
 
   @override
   String get autoCheckUpdate => 'Auto check for updates';
@@ -420,7 +420,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get desc =>
-      'Our mission: give users the fastest, most stable VPN!';
+      'Fast, stable VPN for Chinese users everywhere — our founding promise.';
 
   @override
   String get startVpn => 'Starting VPN…';
@@ -4386,7 +4386,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get xboardBalance => 'Balance';
 
-
   @override
   String get xboardRecharge => 'Recharge';
 
@@ -4598,8 +4597,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get xboardInviteInvited => 'Invited';
-
-
 
   @override
   String get xboardInviteCopy => 'Copy code';

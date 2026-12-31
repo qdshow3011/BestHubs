@@ -187,8 +187,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get logcat => 'Захват логов';
 
   @override
-  String get logcatDesc =>
-      'При отключении захвата логов раздел логов скрывается.';
+  String get logcatDesc => '';
 
   @override
   String get autoCheckUpdate => 'Автопроверка обновлений';
@@ -418,7 +417,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get desc =>
-      'Наша миссия — дать пользователям самый быстрый и стабильный VPN!';
+      'Быстрый и стабильный VPN для китайских пользователей по всему миру — наше основополагающее обещание.';
 
   @override
   String get startVpn => 'Запуск VPN…';
@@ -4382,7 +4381,6 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get xboardBalance => 'Balance';
 
-
   @override
   String get xboardRecharge => 'Recharge';
 
@@ -4595,8 +4593,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get xboardInviteInvited => 'Invited';
-
-
 
   @override
   String get xboardInviteCopy => 'Copy code';

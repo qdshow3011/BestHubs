@@ -421,7 +421,6 @@ class GeneralView extends ConsumerWidget {
           generateSection(
             title: appLocalizations.logsAndDiagnostics,
             items: _logItems(),
-            footer: appLocalizations.logcatDesc,
             last: true,
           ),
         ],

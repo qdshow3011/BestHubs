@@ -47,10 +47,8 @@ void main() {
       isNull,
     );
     expect(
-      XboardCheckoutResult.fromJson({
-        'type': 4,
-        'data': 'app_id=1',
-      }).aliOrderStr,
+      XboardCheckoutResult.fromJson({'type': 4, 'data': 'app_id=1'})
+          .aliOrderStr,
       isNull,
     );
     expect(
@@ -66,7 +64,7 @@ void main() {
     expect(alipayResultMessage('9000'), isNull);
     expect(alipayResultMessage(8000), isNull);
     expect(alipayResultMessage('6001'), contains('已取消'));
-    expect(alipayResultMessage('4000'), contains('个人中心'));
+    expect(alipayResultMessage('4000'), contains('改用微信支付'));
     expect(alipayAppIdOf(orderStr), '2021000000000000');
     expect(alipayAppPayStatusPromptText(0, timedOut: false), contains('支付宝'));
     expect(

@@ -7,7 +7,7 @@ import 'scenario.dart';
 /// scene pick. A first candidate usually answers in under a second;
 /// five candidates keep a few dead top-ranked nodes from failing the
 /// whole scene (方案七第9项) while the budget bounds the worst case.
-const sceneVerifyTimeout = Duration(seconds: 3);
+const sceneVerifyTimeout = Duration(milliseconds: 2500);
 const sceneVerifyMaxCandidates = 5;
 const sceneVerifyTotalBudget = Duration(seconds: 12);
 
@@ -18,9 +18,10 @@ const sceneVerifyDemoteDuration = Duration(minutes: 10);
 /// traffic goes to. A node is available for a scene only when at
 /// least [SceneTargets.minPass] targets answer through that node's
 /// exit (core testDelay, current connection untouched). AI应用
-/// targets the US top-model services; 2 of 3 must answer, so one
-/// vendor outage does not grey out every node, and a node that can
-/// reach only one vendor is not sold as AI-ready. The server can
+/// targets the US top-model services; two-stage verdict
+/// (v0.2.42): the main target passing alone is available, the
+/// rest are background record, and unavailable needs every
+/// target to fail. The server can
 /// override this list (GET /client/scene-targets); the built-in
 /// list is the fallback and the口径 never changes silently.
 class SceneTargets {

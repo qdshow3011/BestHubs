@@ -133,7 +133,7 @@ void main() {
       'per_gb_yuan': 0.38,
       'threshold_cents': 11400,
     });
-    expect(line, '标准 ¥38/月 · 100GB，超额 ¥0.80/GB');
+    expect(line, '标准套餐 年费 ¥456 · 每月 100GB');
   });
 
   test('renamed nodes stay distinct, duplicate names merge once', () {

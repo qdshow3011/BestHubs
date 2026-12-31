@@ -270,9 +270,20 @@ class _VpnTrafficViewState extends ConsumerState<VpnTrafficView> {
                 DecorationListItem(
                   title: _leftTitle(
                     context,
-                    localizeZh(xboardTrafficPriceLine(state.pricing)),
+                    localizeZh(
+                      state.billingState?.isSubscribed == true
+                          ? state.billingState!.line('data_billing')
+                          : xboardTrafficPriceLine(state.pricing),
+                    ),
                   ),
-                  subtitle: _leftSubtitle(context, localizeZh('价格只影响新扣费')),
+                  subtitle: _leftSubtitle(
+                    context,
+                    localizeZh(
+                      state.billingState?.isSubscribed == true
+                          ? state.billingState!.line('data_overage')
+                          : '价格只影响新扣费',
+                    ),
+                  ),
                 ),
                 ListItem.open(
                   leading: const GlyphIcon(AppGlyphs.exchanges),

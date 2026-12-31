@@ -186,7 +186,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get logcat => '日志捕获';
 
   @override
-  String get logcatDesc => '关闭日志捕获会隐藏日志入口。';
+  String get logcatDesc => '';
 
   @override
   String get autoCheckUpdate => '自动检查更新';
@@ -403,7 +403,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tabAnimation => '选项卡动画';
 
   @override
-  String get desc => '让用户获得最快最稳的 VPN，是我们的使命！';
+  String get desc => '让华人获得最快最稳的 VPN，是我们一直坚持的初心';
 
   @override
   String get startVpn => '正在启动VPN…';
@@ -4133,7 +4133,6 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get xboardBalance => '余额';
 
-
   @override
   String get xboardRecharge => '充值';
 
@@ -4341,8 +4340,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get xboardInviteInvited => '已邀请';
-
-
 
   @override
   String get xboardInviteCopy => '复制邀请码';
@@ -6377,7 +6374,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get logcat => '日誌捕獲';
 
   @override
-  String get logcatDesc => '關閉日誌捕獲會隱藏日誌入口。';
+  String get logcatDesc => '';
 
   @override
   String get autoCheckUpdate => '自動檢查更新';
@@ -6594,7 +6591,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get tabAnimation => '選項卡動畫';
 
   @override
-  String get desc => '讓用戶獲得最快最穩的 VPN，是我們的使命！';
+  String get desc => '讓華人獲得最快最穩的 VPN，是我們一直堅持的初心';
 
   @override
   String get startVpn => '正在啟動VPN…';
@@ -10324,7 +10321,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String get xboardBalance => '餘額';
 
-
   @override
   String get xboardRecharge => '增值';
 
@@ -10532,8 +10528,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get xboardInviteInvited => '已邀請';
-
-
 
   @override
   String get xboardInviteCopy => '複製邀請碼';

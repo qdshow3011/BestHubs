@@ -558,6 +558,71 @@ String xboardTrafficPriceLine(XboardPricing? pricing) {
       '（港币汇算，扣费以人民币为准）';
 }
 
+/// Server billing state (v0.2.42): the one source for two-mode
+/// copy. Subscribed pages speak plan only (overage line aside);
+/// pay-as-you-go pages speak the unit price only. Every page
+/// renders [lines] from here instead of computing its own copy.
+class XboardBillingState {
+  const XboardBillingState({
+    this.mode = '',
+    this.planName = '',
+    this.planCode = '',
+    this.quotaGb = 0,
+    this.quotaUsedGb = 0,
+    this.quotaRemainingGb = 0,
+    this.annualCents = 0,
+    this.expiresAt = 0,
+    this.daysToExpiry = 0,
+    this.expiryBanner,
+    this.expiredNotice,
+    this.lines = const {},
+  });
+
+  static XboardBillingState? fromJson(Object? value) {
+    final json = xboardAsMap(value);
+    if (json == null || json.isEmpty) return null;
+    final rawLines = xboardAsMap(json['lines']) ?? const {};
+    return XboardBillingState(
+      mode: xboardAsString(json['mode']),
+      planName: xboardAsString(json['plan_name']),
+      planCode: xboardAsString(json['plan_code']),
+      quotaGb: xboardAsInt(json['quota_gb']),
+      quotaUsedGb: xboardAsNullableDouble(json['quota_used_gb']) ?? 0,
+      quotaRemainingGb: xboardAsNullableDouble(json['quota_remaining_gb']) ?? 0,
+      annualCents: xboardAsInt(json['annual_cents']),
+      expiresAt: xboardAsEpochSeconds(json['expires_at']),
+      daysToExpiry: xboardAsInt(json['days_to_expiry']),
+      expiryBanner: xboardAsString(json['expiry_banner']).isEmpty
+          ? null
+          : xboardAsString(json['expiry_banner']),
+      expiredNotice: xboardAsString(json['expired_notice']).isEmpty
+          ? null
+          : xboardAsString(json['expired_notice']),
+      lines: {
+        for (final entry in rawLines.entries)
+          entry.key: xboardAsString(entry.value),
+      },
+    );
+  }
+
+  final String mode;
+  final String planName;
+  final String planCode;
+  final int quotaGb;
+  final double quotaUsedGb;
+  final double quotaRemainingGb;
+  final int annualCents;
+  final int expiresAt;
+  final int daysToExpiry;
+  final String? expiryBanner;
+  final String? expiredNotice;
+  final Map<String, String> lines;
+
+  bool get isSubscribed => mode == 'subscription';
+  bool get quotaExhausted => isSubscribed && quotaRemainingGb <= 0;
+  String line(String key) => lines[key] ?? '';
+}
+
 class XboardUserInfo {
   const XboardUserInfo({
     this.email = '',
@@ -1747,6 +1812,7 @@ class XboardBootstrap {
     this.pricing,
     this.accountStatus = '',
     this.rechargeMinCents,
+    this.billingState,
   });
 
   factory XboardBootstrap.fromJson(Map<String, Object?> json) {
@@ -1817,6 +1883,9 @@ class XboardBootstrap {
         account['recharge_min_cents'] ?? subscription['recharge_min_cents'],
       ),
       pricing: XboardPricing.fromJson(json),
+      billingState: XboardBillingState.fromJson(
+        json['billing_state'] ?? account['billing_state'],
+      ),
     );
   }
 
@@ -1845,6 +1914,7 @@ class XboardBootstrap {
   /// status; empty on an older panel).
   final String accountStatus;
   final int? rechargeMinCents;
+  final XboardBillingState? billingState;
 
   bool get hasUser => email.isNotEmpty || planName.isNotEmpty;
 }

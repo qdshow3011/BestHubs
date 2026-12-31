@@ -575,9 +575,8 @@ class _HomeViewState extends ConsumerState<HomeView> {
                               ? homeConnectivityParagraph(
                                   ['${l10n.homeConnectivityTesting}：$_testStep'],
                                   chinese:
-                                      Localizations.localeOf(
-                                        context,
-                                      ).languageCode ==
+                                      Localizations.localeOf(context)
+                                          .languageCode ==
                                       'zh',
                                 )
                               : l10n.actionDelayTest,
@@ -615,9 +614,8 @@ class _HomeViewState extends ConsumerState<HomeView> {
                             homeConnectivityParagraph(
                               [for (final result in _testResults) result.text],
                               chinese:
-                                  Localizations.localeOf(
-                                    context,
-                                  ).languageCode ==
+                                  Localizations.localeOf(context)
+                                      .languageCode ==
                                   'zh',
                             ),
                             style: AppTextStyle.caption1
@@ -743,8 +741,38 @@ class _HomeViewState extends ConsumerState<HomeView> {
               '共 ${catalog.length} 个节点，当前场景显示 ${nodes.length} 个'
               '${catalog.length > nodes.length ? '（其余为当前场景不支持或维护中，切换场景可见）' : ''}',
             ),
+            // 方案2一：注释 15pt 次级色，不与节点名抢眼。
+            style: AppTextStyle.custom(
+              context,
+              size: 15,
+              leading: 20,
+            ).copyWith(color: context.colorScheme.onSurfaceVariant),
           ),
         ),
+        if (availability.sweeping && availability.sweepTotal > 0)
+          DecorationListItem(
+            title: Text(
+              localizeZh(
+                '场景检测中，已检测 ${availability.sweepDone}'
+                '/共 ${availability.sweepTotal} 个节点',
+              ),
+              style: AppTextStyle.custom(
+                context,
+                size: 13,
+                leading: 18,
+              ).copyWith(color: context.colorScheme.onSurfaceVariant),
+            ),
+            subtitle: LinearProgressIndicator(
+              value: availability.sweepTotal == 0
+                  ? null
+                  : availability.sweepDone / availability.sweepTotal,
+            ),
+          ),
+        if (xboard.billingState?.quotaExhausted ?? false)
+          DecorationListItem(
+            leading: const GlyphIcon(AppGlyphs.warning),
+            title: Text(localizeZh('本期额度已用完，超额 ¥0.80/GB')),
+          ),
         if (nodes.isEmpty)
           DecorationListItem(
             title: Text(

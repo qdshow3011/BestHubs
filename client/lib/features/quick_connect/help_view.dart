@@ -1,10 +1,12 @@
 import 'package:shtong/common/common.dart';
+import 'package:shtong/features/xboard/state.dart';
 import 'package:shtong/features/xboard/tickets_view.dart';
 import 'package:shtong/ui/icons/icons.dart';
 import 'package:shtong/views/about.dart';
 import 'package:shtong/views/logs.dart';
 import 'package:shtong/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'diagnostics.dart';
 
@@ -66,7 +68,7 @@ class HelpView extends StatelessWidget {
 }
 
 /// 客户端使用手册全文 (plan3 item 14).
-class ClientManualView extends StatelessWidget {
+class ClientManualView extends ConsumerWidget {
   const ClientManualView({super.key});
 
   static const pureSections = <(String, String)>[
@@ -88,7 +90,7 @@ class ClientManualView extends StatelessWidget {
     (
       '三、场景优选与选择节点',
       '启动页只选场景、不显示节点，节点按场景自动优选；场景优选可选普通跨境、办公社交或AI应用，会自动挑当前场景最合适的节点并验证连通；AI应用场景只保留能经节点连通美国顶级大模型服务的节点。'
-          '首页只显示支持当前场景的节点，按延迟从短到长排列，不支持的节点隐藏不展示，换场景后按新场景展现并排序（探测结果缓存30分钟）；选中的节点打勾。'
+          '首页只显示支持当前场景的节点，按延迟从短到长排列，不支持的节点隐藏不展示，换场景后按新场景展现并排序（探测结果缓存2小时）；选中的节点打勾。'
           '点任意节点即手工指定，手工选择优先，场景优选不会擅自改掉手工节点；'
           '可用搜索框按名称或地区过滤，点节点行右侧图标可查看或编辑节点。'
           '「连通性测试」会逐步测所选节点延迟与境外域名连通，结果以一段话呈现。',
@@ -98,20 +100,20 @@ class ClientManualView extends StatelessWidget {
       '「我的」页有账号、充值、账单、邀请、奖励中心、订阅、公告、帮助与设置，'
           '以及规则、测试规则、规则集、配置、请求、资源与 VPN 流量统计。'
           '流量以客户端统计为源，按日期与按节点两种口径一致；'
-          'VPN 流量按 ¥0.95/GB×节点倍率从余额扣除；开通订阅后先用订阅额度。',
+          '计费口径见本手册首段「当前计费」。',
     ),
     (
       '五、充值与计费',
-      '按量扣费：只按 VPN 流量计费，从余额扣除。在「我的—充值」充值，'
+      '在「我的—充值」充值，'
           '手机端可选微信支付或支付宝支付（跳转支付 App，'
           '支付后自动返回刷新）；充值推荐按套餐年费 ¥240/¥456/¥840，'
           '自定义金额不限额；'
           '余额不足时及时充值，以免连接中断。'
-          'BestHubs 为内测产品：注册试用、邀请与连续使用奖励在'
+          'BestHubs 为内测产品：注册试用与邀请奖励（终身上限 20 人）在'
           '「我的—奖励中心」查看，只发赠送天数与流量，好友充值不分成。'
-          '年订阅按月扣费在「我的—订阅」开通：基础 ¥20/月·50GB、'
-          '标准 ¥38/月·100GB、重度 ¥70/月·200GB，超额 ¥0.80/GB，'
-          '随时取消；不订阅按量 ¥0.95/GB。',
+          '年订阅按年扣费在「我的—订阅」开通：基础年费 ¥240·每月50GB、'
+          '标准年费 ¥456·每月100GB、重度年费 ¥840·每月200GB，超额 ¥0.80/GB；'
+          '升档立即补差价、降档续订时生效，取消按规则退款。',
     ),
     (
       '六、公告与帮助',
@@ -156,7 +158,9 @@ class ClientManualView extends StatelessWidget {
   ];
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final billing = ref.watch(xboardProvider).billingState;
+    final helpFirst = billing?.line('help_first') ?? '';
     return Scaffold(
       title: localizeZh('客户端使用手册'),
       body: ListView(
@@ -165,6 +169,11 @@ class ClientManualView extends StatelessWidget {
           bottom: 20 + context.bottomInset,
         ),
         children: [
+          if (helpFirst.isNotEmpty)
+            generateSection(
+              title: localizeZh('当前计费'),
+              items: [DecorationListItem(title: Text(localizeZh(helpFirst)))],
+            ),
           for (final (title, body)
               in isPureVpnFlavor ? pureSections : _sections)
             generateSection(

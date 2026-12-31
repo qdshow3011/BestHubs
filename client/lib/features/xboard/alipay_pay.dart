@@ -24,27 +24,44 @@ String? alipayAppIdOf(String orderStr) {
   return null;
 }
 
-/// User-facing outcome of an Alipay SDK resultStatus: null means
-/// the payment went through or is still confirming, and the paid
-/// truth comes from server order polling either way.
-String? alipayResultMessage(Object? resultStatus) {
-  return switch ('$resultStatus') {
-    '9000' || '8000' || '6004' => null,
-    '6001' => '已取消支付宝支付，可重新发起，或换微信支付',
-    '6002' => '网络连接出错，请检查网络后重试，或在个人中心网页充值',
-    _ => '支付宝支付未完成，请重试，或在个人中心网页充值',
+/// Whether an SDK result must only be resolved by order query,
+/// never by placing a second order (8000 processing, 6004
+/// unknown result).
+bool alipayResultNeedsOrderQuery(Object? resultStatus) =>
+    '$resultStatus' == '8000' || '$resultStatus' == '6004';
+
+/// User-facing outcome of an Alipay SDK result, always naming
+/// the resultStatus (and memo when the SDK sends one) instead
+/// of a generic cannot-connect line (v0.2.42). Null only for
+/// 9000 success; paid truth still comes from order polling.
+String? alipayResultMessage(Object? resultStatus, {Object? memo}) {
+  final status = '$resultStatus';
+  final memoText = memo == null ? '' : '$memo'.trim();
+  final detail = memoText.isEmpty
+      ? '（支付宝返回 $status）'
+      : '（支付宝返回 $status：$memoText）';
+  return switch (status) {
+    '9000' => null,
+    '8000' => '支付宝正在处理$detail，正在查单确认到账，请勿重复支付',
+    '6004' => '支付宝支付结果未知$detail，正在查单确认，请勿重复下单或重复支付',
+    '6001' => '已取消支付宝支付$detail，可重新发起，或改用微信支付',
+    '6002' => '支付宝网络连接出错$detail，请检查网络后重试，或改用微信支付',
+    '4000' => '支付宝支付失败$detail，请改用微信支付，或稍后重试',
+    _ => '支付宝支付未完成$detail，请改用微信支付，或稍后重试',
   };
 }
 
 /// Launches Alipay APP payment with the server-issued orderStr.
-/// Returns an error message to show, or null once Alipay has
-/// taken over (paid or still confirming); the recharge page keeps
-/// polling the order for the four states.
+/// Returns a message to show, or null on SDK success; the
+/// recharge page keeps polling the order either way, and an
+/// unknown result is resolved by that query, never a new order.
 Future<String?> launchAlipayAppPay(String orderStr) async {
-  if (orderStr.isEmpty) return '支付参数不完整，请重新发起支付';
+  if (orderStr.isEmpty) {
+    return '支付宝支付参数不完整（服务端未返回订单串），请改用微信支付，或稍后重试';
+  }
   try {
     if (!await _tobias.isAliPayInstalled) {
-      return '未检测到支付宝，请安装支付宝后重试，或在个人中心网页充值';
+      return '未检测到支付宝，请安装支付宝后重试，或改用微信支付';
     }
     final appId = alipayAppIdOf(orderStr);
     if (appId != null) {
@@ -54,8 +71,11 @@ Future<String?> launchAlipayAppPay(String orderStr) async {
       orderStr,
       universalLink: alipayUniversalLink,
     );
-    return alipayResultMessage(result['resultStatus']);
-  } catch (_) {
-    return '调起支付宝失败，请重试，或在个人中心网页充值';
+    return alipayResultMessage(
+      result['resultStatus'],
+      memo: result['memo'] ?? result['result'],
+    );
+  } catch (e) {
+    return '调起支付宝失败（$e），请改用微信支付，或稍后重试';
   }
 }

@@ -298,6 +298,48 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView>
     }
   }
 
+  /// Alipay failure surface (v0.2.42): the server message or SDK
+  /// resultStatus is shown verbatim, with a 改用微信支付 fallback
+  /// button. While the website/personal centre is paused (503)
+  /// nothing guides the user there. An unknown result offers no
+  /// re-pay: order query alone resolves it.
+  Future<void> _showAlipayFailure(
+    String message, {
+    bool allowWechatFallback = true,
+  }) async {
+    if (!mounted) return;
+    if (!allowWechatFallback || !isPhonePlatform) {
+      await dialogs.showAlert(
+        title: context.appLocalizations.tip,
+        message: TextSpan(text: localizeZh(message)),
+      );
+      return;
+    }
+    final methods = visiblePaymentMethods(
+      ref.read(xboardProvider).paymentMethods,
+      isPhone: true,
+    );
+    XboardPaymentMethod? wechat;
+    for (final method in methods) {
+      if (method.isWeChatApp) wechat = method;
+    }
+    if (wechat == null) {
+      await dialogs.showAlert(
+        title: context.appLocalizations.tip,
+        message: TextSpan(text: localizeZh(message)),
+      );
+      return;
+    }
+    final useWechat = await dialogs.showMessage(
+      message: TextSpan(text: localizeZh(message)),
+      confirmText: localizeZh('改用微信支付'),
+      cancelText: localizeZh('稍后再说'),
+    );
+    if (useWechat == true && mounted) {
+      await _rechargeWith(wechat);
+    }
+  }
+
   Future<void> _rechargeWith(XboardPaymentMethod method) async {
     if (!ref.read(xboardProvider).authed) {
       await _guideToLogin();
@@ -314,9 +356,20 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView>
       return;
     }
     await _run(() async {
-      final result = await ref
-          .read(xboardProvider.notifier)
-          .recharge(amount, method.id, platform: paymentPlatformTag);
+      final XboardCheckoutResult result;
+      try {
+        result = await ref
+            .read(xboardProvider.notifier)
+            .recharge(amount, method.id, platform: paymentPlatformTag);
+      } catch (e) {
+        if (method.isAlipayApp && mounted) {
+          await _showAlipayFailure(
+            userFacingErrorMessage(e, context.appLocalizations),
+          );
+          return;
+        }
+        rethrow;
+      }
       if (!mounted) return;
       setState(() {
         _checkout = result;
@@ -338,18 +391,16 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView>
       if (orderStr != null) {
         final error = await launchAlipayAppPay(orderStr);
         if (error != null && mounted) {
-          await dialogs.showAlert(
-            title: context.appLocalizations.tip,
-            message: TextSpan(text: localizeZh(error)),
-          );
+          final unknown = error.contains('结果未知') || error.contains('正在处理');
+          if (unknown) {
+            unawaited(_check(silent: true));
+          }
+          await _showAlipayFailure(error, allowWechatFallback: !unknown);
         }
         return;
       }
       if (method.isAlipayApp) {
-        await dialogs.showAlert(
-          title: context.appLocalizations.tip,
-          message: TextSpan(text: localizeZh('支付宝支付发起失败，请重试，或在个人中心网页充值')),
-        );
+        await _showAlipayFailure('支付宝APP支付发起失败（服务端未返回订单串），请改用微信支付，或稍后重试');
         return;
       }
       if (result.isAlipayWebView && !isPhonePlatform) {
@@ -480,7 +531,7 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView>
   /// buttons pay directly in the WeChat / Alipay apps, each
   /// carrying the amount; no amount greys both with the reason.
   /// A channel the server has not opened stays visible, greyed,
-  /// with the personal-centre fallback named.
+  /// with the other app named as the fallback.
   Widget _phonePayButtons(XboardState state, int amount) {
     final methods = visiblePaymentMethods(state.paymentMethods, isPhone: true);
     XboardPaymentMethod? byKind(bool Function(XboardPaymentMethod) test) {
@@ -521,11 +572,11 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView>
     final hint = amount <= 0
         ? '先选充值金额'
         : wechat == null && alipay == null
-        ? '暂无可用支付方式，可在个人中心网页充值'
+        ? '暂无可用支付方式，请稍后重试'
         : alipay == null
-        ? '支付宝支付暂未开通，可用微信支付，或在个人中心网页充值'
+        ? '支付宝支付暂未开通，可用微信支付'
         : wechat == null
-        ? '微信支付暂未开通，可用支付宝支付，或在个人中心网页充值'
+        ? '微信支付暂未开通，可用支付宝支付'
         : '点按直接跳转支付 App，返回后自动确认到账';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -619,7 +670,11 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView>
               items: [
                 DecorationListItem(
                   title: Text(
-                    localizeZh(xboardTrafficPriceLine(state.pricing)),
+                    localizeZh(
+                      state.billingState?.isSubscribed == true
+                          ? state.billingState!.line('recharge_price')
+                          : xboardTrafficPriceLine(state.pricing),
+                    ),
                   ),
                   subtitle: Text(
                     localizeZh('按套餐年费充值 ¥240/¥456/¥840，自定义金额任意正数'),

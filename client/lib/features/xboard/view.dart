@@ -85,13 +85,18 @@ class _XboardAccountView extends ConsumerWidget {
             DecorationListItem(
               leading: const GlyphIcon(AppGlyphs.account),
               title: Text(appLocalizations.xboardLoggedInAs(state.email)),
-              subtitle: Text(switch (state.accountStatus) {
-                'trial' => appLocalizations.accountStatusTrial,
-                'insufficient_balance' =>
-                  appLocalizations.accountStatusInsufficient,
-                'banned' => appLocalizations.accountStatusBanned,
-                _ => appLocalizations.accountStatusActive,
-              }),
+              subtitle: Text(
+                state.billingState?.isSubscribed == true &&
+                        state.accountStatus != 'banned'
+                    ? localizeZh(state.billingState!.line('account_subtitle'))
+                    : switch (state.accountStatus) {
+                        'trial' => appLocalizations.accountStatusTrial,
+                        'insufficient_balance' =>
+                          appLocalizations.accountStatusInsufficient,
+                        'banned' => appLocalizations.accountStatusBanned,
+                        _ => appLocalizations.accountStatusActive,
+                      },
+              ),
             ),
             if (state.balanceInfo != null || userInfo != null) ...[
               DecorationListItem(

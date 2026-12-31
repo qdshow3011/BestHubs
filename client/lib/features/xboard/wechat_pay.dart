@@ -23,7 +23,7 @@ Future<String?> launchWeChatAppPay(Map<String, String> params) async {
       _registeredAppId = appId;
     }
     if (!await _fluwx.isWeChatInstalled) {
-      return '未检测到微信，请安装微信后重试，或在个人中心网页充值';
+      return '未检测到微信，请安装微信后重试，或改用支付宝支付';
     }
     final launched = await _fluwx.pay(
       which: Payment(
@@ -36,8 +36,8 @@ Future<String?> launchWeChatAppPay(Map<String, String> params) async {
         sign: params['sign'] ?? '',
       ),
     );
-    return launched ? null : '调起微信失败，请重试，或在个人中心网页充值';
+    return launched ? null : '调起微信失败，请重试，或改用支付宝支付';
   } catch (_) {
-    return '调起微信失败，请重试，或在个人中心网页充值';
+    return '调起微信失败，请重试，或改用支付宝支付';
   }
 }
