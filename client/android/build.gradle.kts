@@ -28,6 +28,13 @@ subprojects {
         if (androidExt.compileSdk == null) {
             androidExt.compileSdk = 37
         }
+        // tobias (Alipay SDK) pins Java 11 while the root script
+        // forces Kotlin JVM 17; align library Java targets or
+        // :tobias:compileReleaseKotlin fails on JVM mismatch.
+        androidExt.compileOptions.sourceCompatibility =
+            JavaVersion.VERSION_17
+        androidExt.compileOptions.targetCompatibility =
+            JavaVersion.VERSION_17
     }
 }
 
