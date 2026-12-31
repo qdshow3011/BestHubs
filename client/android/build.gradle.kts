@@ -46,7 +46,16 @@ gradle.projectsEvaluated {
         }
         tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
             compilerOptions {
-                jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+                // tobias (Alipay SDK) compiles its Java at 11; match
+                // its Kotlin target instead of forcing 17, which
+                // fails the JVM-target consistency check.
+                jvmTarget.set(
+                    if (project.name == "tobias") {
+                        org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11
+                    } else {
+                        org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+                    },
+                )
             }
         }
     }
