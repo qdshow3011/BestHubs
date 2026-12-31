@@ -128,7 +128,7 @@
   "project": "Proyecto",
   "core": "Núcleo",
   "tabAnimation": "Animación de pestañas",
-  "desc": "Un cliente proxy multiplataforma basado en ClashMeta, sencillo de usar, de código abierto y sin anuncios.",
+  "desc": "Nuestra misión: dar a los usuarios la VPN más rápida y estable.",
   "startVpn": "Iniciando VPN…",
   "stopVpn": "Deteniendo VPN…",
   "localNetworkDeniedTip": "Permiso de red local denegado: con la pila gvisor, la LAN no es accesible.",

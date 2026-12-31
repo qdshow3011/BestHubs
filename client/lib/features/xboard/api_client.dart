@@ -13,8 +13,10 @@ import 'latency_report.dart';
 import 'models.dart';
 import 'traffic_report.dart';
 
-typedef LatencyReportClientFactory =
-    XboardApiClient Function({required String baseUrl, String? authData});
+typedef LatencyReportClientFactory = XboardApiClient Function({
+  required String baseUrl,
+  String? authData,
+});
 
 /// Builds the panel client a latency report is sent through. Tests override
 /// it with a client backed by a Dio that answers from fixtures.
@@ -622,11 +624,15 @@ class XboardApiClient {
     return const [];
   }
 
-  Future<XboardServersResult> serverFetch({String? etag}) {
+  Future<XboardServersResult> serverFetch({
+    String? etag,
+    Duration? receiveTimeout,
+  }) {
     return _guardResponse(
       () => _dio.getUri(
         _uri('/api/v1/user/server/fetch'),
         options: Options(
+          receiveTimeout: receiveTimeout,
           headers: {
             ..._authHeaders,
             if (etag != null && etag.isNotEmpty) 'If-None-Match': etag,
@@ -1141,10 +1147,13 @@ class XboardApiClient {
         start,
         start + 200 > entries.length ? entries.length : start + 200,
       );
+      // Background report: 30s receive timeout (v0.2.41), wider
+      // than the 20s foreground panel calls; totals are cumulative
+      // so a slow answer loses nothing.
       last = await _post('/api/v1/user/servers/report-traffic', {
         'device_key': deviceKey,
         'reports': [for (final entry in chunk) entry.toJson()],
-      });
+      }, receiveTimeout: const Duration(seconds: 30));
     }
     return last;
   }
@@ -1372,8 +1381,10 @@ class XboardApiClient {
           for (final item in items)
             if (xboardAsMap(item) case final map?)
               if (xboardAsString(map['word']).isNotEmpty)
-                xboardAsString(map['word']).toLowerCase():
-                    aiWordProgressFromServerItem(map),
+                xboardAsString(map['word'])
+                    .toLowerCase(): aiWordProgressFromServerItem(
+                  map,
+                ),
       },
       dailyGoal: (state?['daily_goal'] as num?)?.toInt(),
       history: {

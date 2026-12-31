@@ -886,7 +886,7 @@ abstract class AppLocalizations {
   /// No description provided for @desc.
   ///
   /// In en, this message translates to:
-  /// **'A multi-platform proxy client based on ClashMeta, simple and easy to use, open-source and ad-free.'**
+  /// **'Our mission: give users the fastest, most stable VPN!'**
   String get desc;
 
   /// No description provided for @startVpn.

@@ -22,6 +22,7 @@ import 'package:shtong/widgets/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// 联网 page (Shadowrocket-style): one top card with node connect, routing
 /// rule, scene pick and connectivity test, then every node in one flat
@@ -357,14 +358,28 @@ class _HomeViewState extends ConsumerState<HomeView> {
     );
   }
 
+  /// Scene panel (v0.2.41): tapping the blank area below the card
+  /// hides the panel. The tap area is a plain GestureDetector, so
+  /// scrolling the list never dismisses, and closing mid-test
+  /// leaves the verification running in the background — the
+  /// result and the picked node are kept for the next open.
+  /// First open carries one hint line, shown once.
   void _openScenePick() {
     unawaited(
       showNestedSheet<void>(
         context,
-        builder: (_) => ListView(
+        builder: (sheetContext) => ListView(
           shrinkWrap: true,
           padding: context.listInsets.page().copyWith(top: 12, bottom: 20),
-          children: const [ScenePickCard()],
+          children: [
+            const ScenePickCard(),
+            const _ScenePickFirstHint(),
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => Navigator.of(sheetContext).pop(),
+              child: const SizedBox(height: 260, width: double.infinity),
+            ),
+          ],
         ),
       ),
     );
@@ -560,9 +575,8 @@ class _HomeViewState extends ConsumerState<HomeView> {
                               ? homeConnectivityParagraph(
                                   ['${l10n.homeConnectivityTesting}：$_testStep'],
                                   chinese:
-                                      Localizations.localeOf(
-                                        context,
-                                      ).languageCode ==
+                                      Localizations.localeOf(context)
+                                          .languageCode ==
                                       'zh',
                                 )
                               : l10n.actionDelayTest,
@@ -600,9 +614,8 @@ class _HomeViewState extends ConsumerState<HomeView> {
                             homeConnectivityParagraph(
                               [for (final result in _testResults) result.text],
                               chinese:
-                                  Localizations.localeOf(
-                                    context,
-                                  ).languageCode ==
+                                  Localizations.localeOf(context)
+                                      .languageCode ==
                                   'zh',
                             ),
                             style: AppTextStyle.caption1
@@ -994,6 +1007,47 @@ class _HomeFocusBlockState extends State<HomeFocusBlock> {
           ),
           child: widget.child,
         ),
+      ),
+    );
+  }
+}
+
+/// One-time hint under the scene card: tap the blank area below
+/// to hide the panel. Persisted so it shows on first open only.
+class _ScenePickFirstHint extends StatefulWidget {
+  const _ScenePickFirstHint();
+
+  @override
+  State<_ScenePickFirstHint> createState() => _ScenePickFirstHintState();
+}
+
+class _ScenePickFirstHintState extends State<_ScenePickFirstHint> {
+  static const _seenKey = 'scene_pick_blank_hint_seen';
+  var _show = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    if (prefs.getBool(_seenKey) == true) return;
+    setState(() => _show = true);
+    await prefs.setBool(_seenKey, true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_show) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Text(
+        localizeZh('点下方空白处收起'),
+        style: context.listSubtitleStyle,
+        textAlign: TextAlign.center,
       ),
     );
   }

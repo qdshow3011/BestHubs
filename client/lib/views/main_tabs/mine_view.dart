@@ -60,126 +60,133 @@ class _MineViewState extends ConsumerState<MineView> {
     final announcements = state.announcements.length;
     return Scaffold(
       title: l10n.navMine,
-      body: ListView(
-        padding: context.listInsets.page().copyWith(
-          top: context.sectionsTopPadding,
-          bottom: 20 + context.bottomInset,
-        ),
-        children: [
-          generateSection(
-            items: [
-              DecorationListItem(
-                leading: const GlyphIcon(AppGlyphs.account),
-                title: Text(
-                  state.authed && state.email.isNotEmpty
-                      ? state.email
-                      : l10n.mineAccount,
-                ),
-                subtitle: Text(_statusText(context, state)),
-                trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                onPressed: () =>
-                    unawaited(BaseNavigator.push(context, const XboardView())),
-              ),
-              ListItem.open(
-                leading: const GlyphIcon(AppGlyphs.addCircle),
-                title: Text(l10n.mineBalanceRecharge),
-                subtitle: Text(
-                  [
-                    if (state.balanceCents == null)
-                      l10n.accountStatusInsufficient
-                    else
-                      '${l10n.xboardBalance} ${formatCents(state.balanceCents!)}',
-                    // 方案十： unit price + HKD from synced pricing.
-                    localizeZh(xboardTrafficPriceLine(state.pricing)),
-                  ].join(' · '),
-                ),
-                widget: const XboardBalanceView(),
-              ),
-              ListItem.open(
-                leading: const GlyphIcon(AppGlyphs.exchanges),
-                title: Text(l10n.mineBilling),
-                subtitle: Text(l10n.mineBillingDesc),
-                widget: const XboardBillingView(),
-              ),
-              ListItem.open(
-                leading: const GlyphIcon(AppGlyphs.link),
-                title: Text(l10n.mineInvite),
-                widget: const XboardInviteView(),
-              ),
-              ListItem.open(
-                leading: const GlyphIcon(AppGlyphs.addCircle),
-                title: Text(localizeZh('奖励中心')),
-                subtitle: Text(localizeZh('赠送天数与流量、连续进度、邀请与账本')),
-                widget: const RewardCenterView(),
-              ),
-              ListItem.open(
-                leading: const GlyphIcon(AppGlyphs.exchanges),
-                title: Text(localizeZh('订阅')),
-                subtitle: Text(localizeZh('年订阅按月扣费，待生效明示')),
-                widget: const SubscriptionView(),
-              ),
-              ListItem.open(
-                leading: const GlyphIcon(AppGlyphs.info),
-                title: Text(l10n.announcements),
-                trailing: announcements > 0 ? Text('$announcements') : null,
-                widget: const AnnouncementsView(),
-              ),
-              if (!isPureVpnFlavor)
-                ListItem.open(
-                  leading: const GlyphIcon(AppGlyphs.send),
-                  title: Text(l10n.xboardTickets),
-                  subtitle: Text(localizeZh('提交工单、查看客服回复')),
-                  widget: const XboardTicketsView(),
-                ),
-              ListItem.open(
-                leading: const GlyphIcon(AppGlyphs.info),
-                title: Text(l10n.mineHelp),
-                subtitle: Text(localizeZh('客户端使用手册与客服')),
-                widget: const HelpView(),
-              ),
-              if (!isPureVpnFlavor)
+      // 我的页文字缩小一号 (v0.2.41).
+      body: ListTextScope(
+        scale: ListTextScale.small,
+        child: ListView(
+          padding: context.listInsets.page().copyWith(
+            top: context.sectionsTopPadding,
+            bottom: 20 + context.bottomInset,
+          ),
+          children: [
+            generateSection(
+              items: [
                 DecorationListItem(
-                  leading: const GlyphIcon(AppGlyphs.dashboard),
-                  title: Text(localizeZh('自动联网')),
-                  subtitle: Text(
-                    localizeZh('须 VPN 的模型/应用自动选有效节点连接；手工选节点后按手工走'),
+                  leading: const GlyphIcon(AppGlyphs.account),
+                  title: Text(
+                    state.authed && state.email.isNotEmpty
+                        ? state.email
+                        : l10n.mineAccount,
                   ),
-                  trailing: Switch(
-                    value: ref.watch(autoConnectProvider).enabled,
-                    onChanged: (value) => unawaited(
-                      ref.read(autoConnectProvider.notifier).setEnabled(value),
+                  subtitle: Text(_statusText(context, state)),
+                  trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                  onPressed: () => unawaited(
+                    BaseNavigator.push(context, const XboardView()),
+                  ),
+                ),
+                ListItem.open(
+                  leading: const GlyphIcon(AppGlyphs.addCircle),
+                  title: Text(l10n.mineBalanceRecharge),
+                  subtitle: Text(
+                    [
+                      if (state.balanceCents == null)
+                        l10n.accountStatusInsufficient
+                      else
+                        '${l10n.xboardBalance} ${formatCents(state.balanceCents!)}',
+                      // 方案十： unit price + HKD from synced pricing.
+                      localizeZh(xboardTrafficPriceLine(state.pricing)),
+                    ].join(' · '),
+                  ),
+                  widget: const XboardBalanceView(),
+                ),
+                ListItem.open(
+                  leading: const GlyphIcon(AppGlyphs.exchanges),
+                  title: Text(l10n.mineBilling),
+                  subtitle: Text(l10n.mineBillingDesc),
+                  widget: const XboardBillingView(),
+                ),
+                ListItem.open(
+                  leading: const GlyphIcon(AppGlyphs.link),
+                  title: Text(l10n.mineInvite),
+                  widget: const XboardInviteView(),
+                ),
+                ListItem.open(
+                  leading: const GlyphIcon(AppGlyphs.addCircle),
+                  title: Text(localizeZh('奖励中心')),
+                  subtitle: Text(localizeZh('赠送天数与流量、进度与账本')),
+                  widget: const RewardCenterView(),
+                ),
+                ListItem.open(
+                  leading: const GlyphIcon(AppGlyphs.exchanges),
+                  title: Text(localizeZh('订阅')),
+                  subtitle: Text(localizeZh('三档套餐，年订阅按月扣费')),
+                  widget: const SubscriptionView(),
+                ),
+                ListItem.open(
+                  leading: const GlyphIcon(AppGlyphs.info),
+                  title: Text(l10n.announcements),
+                  trailing: announcements > 0 ? Text('$announcements') : null,
+                  widget: const AnnouncementsView(),
+                ),
+                if (!isPureVpnFlavor)
+                  ListItem.open(
+                    leading: const GlyphIcon(AppGlyphs.send),
+                    title: Text(l10n.xboardTickets),
+                    subtitle: Text(localizeZh('提交工单、查看客服回复')),
+                    widget: const XboardTicketsView(),
+                  ),
+                ListItem.open(
+                  leading: const GlyphIcon(AppGlyphs.info),
+                  title: Text(l10n.mineHelp),
+                  subtitle: Text(localizeZh('客户端使用手册与客服')),
+                  widget: const HelpView(),
+                ),
+                if (!isPureVpnFlavor)
+                  DecorationListItem(
+                    leading: const GlyphIcon(AppGlyphs.dashboard),
+                    title: Text(localizeZh('自动联网')),
+                    subtitle: Text(
+                      localizeZh('须 VPN 的模型/应用自动选有效节点连接；手工选节点后按手工走'),
+                    ),
+                    trailing: Switch(
+                      value: ref.watch(autoConnectProvider).enabled,
+                      onChanged: (value) => unawaited(
+                        ref
+                            .read(autoConnectProvider.notifier)
+                            .setEnabled(value),
+                      ),
                     ),
                   ),
+                ListItem.open(
+                  leading: const GlyphIcon(AppGlyphs.settings),
+                  title: Text(l10n.settings),
+                  widget: const ToolsView(),
                 ),
-              ListItem.open(
-                leading: const GlyphIcon(AppGlyphs.settings),
-                title: Text(l10n.settings),
-                widget: const ToolsView(),
-              ),
-              if (state.authed)
-                DecorationListItem(
-                  leading: const GlyphIcon(AppGlyphs.close),
-                  title: Text(
-                    l10n.xboardLogout,
-                    style: TextStyle(color: context.colorScheme.error),
+                if (state.authed)
+                  DecorationListItem(
+                    leading: const GlyphIcon(AppGlyphs.close),
+                    title: Text(
+                      l10n.xboardLogout,
+                      style: TextStyle(color: context.colorScheme.error),
+                    ),
+                    onPressed: () {
+                      ref
+                          .read(autoConnectProvider.notifier)
+                          .markManualDisconnect();
+                      unawaited(
+                        globalState.safeRun(
+                          () => logoutWithReset(ref),
+                          silence: false,
+                          title: l10n.xboardLogout,
+                        ),
+                      );
+                    },
                   ),
-                  onPressed: () {
-                    ref
-                        .read(autoConnectProvider.notifier)
-                        .markManualDisconnect();
-                    unawaited(
-                      globalState.safeRun(
-                        () => logoutWithReset(ref),
-                        silence: false,
-                        title: l10n.xboardLogout,
-                      ),
-                    );
-                  },
-                ),
-            ],
-          ),
-          if (!isPureVpnFlavor) ...configSections(context),
-        ],
+              ],
+            ),
+            if (!isPureVpnFlavor) ...configSections(context),
+          ],
+        ),
       ),
     );
   }

@@ -11,6 +11,14 @@ enum ListTextScale {
     title: AppTextStyle.subheadline,
     subtitle: AppTextStyle.footnote,
     header: AppTextStyle.subheadline,
+  ),
+
+  /// One point below [regular] on every row role (v0.2.41 我的 /
+  /// 奖励中心）: title 17->16, subtitle 15->14, header 17->16.
+  small(
+    title: AppTextStyle.callout,
+    subtitle: AppTextStyle.subheadlineSmall,
+    header: AppTextStyle.headlineSmall,
   );
 
   const ListTextScale({

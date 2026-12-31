@@ -128,7 +128,7 @@
   "project": "項目",
   "core": "內核",
   "tabAnimation": "選項卡動畫",
-  "desc": "基於ClashMeta的多平臺代理客戶端，簡單易用，開源無廣告。",
+  "desc": "讓用戶獲得最快最穩的 VPN，是我們的使命！",
   "startVpn": "正在啟動VPN…",
   "stopVpn": "正在停止VPN…",
   "localNetworkDeniedTip": "本地網絡權限被拒絕：已改用 gvisor 棧，局域網無法存取。",

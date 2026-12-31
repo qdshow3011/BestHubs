@@ -403,7 +403,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tabAnimation => '选项卡动画';
 
   @override
-  String get desc => '基于ClashMeta的多平台代理客户端，简单易用，开源无广告。';
+  String get desc => '让用户获得最快最稳的 VPN，是我们的使命！';
 
   @override
   String get startVpn => '正在启动VPN…';
@@ -6594,7 +6594,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get tabAnimation => '選項卡動畫';
 
   @override
-  String get desc => '基於ClashMeta的多平臺代理客戶端，簡單易用，開源無廣告。';
+  String get desc => '讓用戶獲得最快最穩的 VPN，是我們的使命！';
 
   @override
   String get startVpn => '正在啟動VPN…';

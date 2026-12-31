@@ -160,9 +160,32 @@ Map<String, dynamic> inboundConfigOf(
 /// instead of relying on the subscription's own first DOMAIN rule.
 const _panelDirectRule = 'DOMAIN-SUFFIX,getbesthubs.com,DIRECT';
 
+/// WeChat direct set injected client-side as a second belt
+/// (v0.2.41): the panel template carries the same domains, but
+/// injecting them first here keeps WeChat direct even in the AI
+/// scene's global mode and ahead of the UDP/443 QUIC refusal, so
+/// media never waits on a reject-then-TCP fallback. The full set
+/// is finalised from exported device connection logs, not guessed
+/// wider than the domains the template already names.
+const weChatDirectRules = [
+  'DOMAIN-SUFFIX,qq.com,DIRECT',
+  'DOMAIN-SUFFIX,weixin.com,DIRECT',
+  'DOMAIN-SUFFIX,wechat.com,DIRECT',
+  'DOMAIN-SUFFIX,gtimg.com,DIRECT',
+  'DOMAIN-SUFFIX,qpic.cn,DIRECT',
+  'DOMAIN-SUFFIX,myqcloud.com,DIRECT',
+  'DOMAIN-SUFFIX,qcloud.com,DIRECT',
+  'DOMAIN-SUFFIX,tenpay.com,DIRECT',
+  'DOMAIN-KEYWORD,tencent,DIRECT',
+];
+
 @visibleForTesting
 List<String> withPanelDirectRules(List<String> rules, {String? panelHost}) {
-  final wanted = [_panelDirectRule, ?_panelHostRule(panelHost)];
+  final wanted = [
+    _panelDirectRule,
+    ?_panelHostRule(panelHost),
+    ...weChatDirectRules,
+  ];
   final wantedKeys = {for (final rule in wanted) rule.toLowerCase()};
   return [
     ...wanted,
@@ -231,9 +254,32 @@ String? _panelHostRule(String? panelHost) {
 
 /// Foreign fallback/policy resolvers dialed direct are unreachable
 /// and stall every app for the 5s DNS timeout; route them by rule.
+/// Domains that must resolve to real IPs, never fake IPs
+/// (v0.2.41): WeChat's long connections carry no sniffable SNI,
+/// so a fake IP leaves the core guessing; the panel host likewise
+/// stays real so control-plane calls never depend on sniffing.
+const fakeIpFilterDomains = [
+  '+.getbesthubs.com',
+  '+.qq.com',
+  '+.weixin.com',
+  '+.wechat.com',
+  '+.qpic.cn',
+  '+.gtimg.com',
+];
+
 @visibleForTesting
 Map<String, dynamic> normalizeDnsForTun(Map<String, dynamic> dns) {
   if (dns['enable'] != true) return dns;
+  final existingFilter = dns['fake-ip-filter'];
+  dns = {
+    ...dns,
+    'fake-ip-filter': [
+      ...fakeIpFilterDomains,
+      if (existingFilter is List)
+        for (final item in existingFilter)
+          if (!fakeIpFilterDomains.contains(item)) item,
+    ],
+  };
   final hasForeignResolver =
       (dns['fallback'] is List && (dns['fallback'] as List).isNotEmpty) ||
       (dns['nameserver-policy'] is Map &&

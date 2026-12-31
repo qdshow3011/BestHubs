@@ -405,7 +405,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get desc =>
-      'ClashMeta 기반의 멀티 플랫폼 프록시 클라이언트로, 간편하게 사용할 수 있으며 오픈 소스이고 광고가 없습니다.';
+      '우리의 사명은 사용자에게 가장 빠르고 안정적인 VPN을 제공하는 것입니다!';
 
   @override
   String get startVpn => 'VPN 시작 중…';

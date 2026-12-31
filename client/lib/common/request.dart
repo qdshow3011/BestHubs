@@ -98,29 +98,53 @@ class Request {
         );
   }
 
-  Future<Response<Uint8List>> getFileResponseForUrl(String url) async {
-    try {
-      return await _download<Uint8List>(url, ResponseType.bytes);
-    } catch (e) {
-      commonPrint.log(
-        'getFileResponseForUrl error ${compactError(e)}',
-        logLevel: LogLevel.warning,
-      );
-      rethrow;
+  /// Download with official-domain fallback (v0.2.41): a
+  /// connection-stage failure on an official panel host retries
+  /// the other official hosts once each, so a dead route or a
+  /// tunnel transition cannot strand the subscription update.
+  /// Custom hosts never fall back (the URL may carry a token).
+  /// The caller keeps the old subscription on failure; nothing
+  /// here clears it. Logs carry host, stage and attempt, never
+  /// the query string.
+  Future<Response<T>> _downloadWithFallback<T>(
+    String label,
+    String url,
+    ResponseType responseType,
+  ) async {
+    final candidates = officialFallbackUrls(url);
+    Object? lastError;
+    for (var attempt = 0; attempt < candidates.length; attempt++) {
+      final candidate = candidates[attempt];
+      try {
+        return await _download<T>(candidate, responseType);
+      } catch (e) {
+        lastError = e;
+        final host = Uri.tryParse(candidate)?.host ?? '';
+        commonPrint.log(
+          '$label error host=$host stage=${downloadStageOf(e)} '
+          'attempt=${attempt + 1}/${candidates.length} '
+          '${compactError(e)}',
+          logLevel: LogLevel.warning,
+        );
+        if (!isConnectionStageFailure(e)) rethrow;
+      }
     }
+    throw lastError!;
   }
 
-  Future<Response<String>> getTextResponseForUrl(String url) async {
-    try {
-      return await _download<String>(url, ResponseType.plain);
-    } catch (e) {
-      commonPrint.log(
-        'getTextResponseForUrl error ${compactError(e)}',
-        logLevel: LogLevel.warning,
+  Future<Response<Uint8List>> getFileResponseForUrl(String url) =>
+      _downloadWithFallback<Uint8List>(
+        'getFileResponseForUrl',
+        url,
+        ResponseType.bytes,
       );
-      rethrow;
-    }
-  }
+
+  Future<Response<String>> getTextResponseForUrl(String url) =>
+      _downloadWithFallback<String>(
+        'getTextResponseForUrl',
+        url,
+        ResponseType.plain,
+      );
 
   /// Null when this build is current; throws when GitHub cannot be asked.
   Future<Map<String, dynamic>?> checkForUpdate(UpdateChannel channel) async {
@@ -155,9 +179,8 @@ class Request {
               tag: release as Map<String, dynamic>,
         };
         for (final tag in _candidates(releases.keys)) {
-          if (releases[tag] case {
-            'assets': final List<dynamic> assets,
-          } when _namesChecksums(assets, tag)) {
+          if (releases[tag] case {'assets': final List<dynamic> assets}
+              when _namesChecksums(assets, tag)) {
             return releases[tag]!;
           }
         }
@@ -379,4 +402,59 @@ String? getFileNameForDisposition(String? disposition) {
   );
   if (fileNameKey.isEmpty) return null;
   return parameters[fileNameKey];
+}
+
+/// Official panel hosts a subscription download may fall back
+/// across, in order. Any other host returns the URL alone.
+const officialPanelHosts = [
+  'aaa.getbesthubs.com',
+  'www.getbesthubs.com',
+  'getbesthubs.com',
+];
+
+@visibleForTesting
+List<String> officialFallbackUrls(String url) {
+  final uri = Uri.tryParse(url);
+  if (uri == null || !officialPanelHosts.contains(uri.host)) return [url];
+  return [
+    url,
+    for (final host in officialPanelHosts)
+      if (host != uri.host) uri.replace(host: host).toString(),
+  ];
+}
+
+/// True when the connection never got established (DNS / TCP /
+/// TLS / timeout before a response), the only failures a fallback
+/// host can fix. An HTTP answer is a verdict, never retried.
+@visibleForTesting
+bool isConnectionStageFailure(Object error) {
+  if (error is DioException) {
+    return switch (error.type) {
+      DioExceptionType.connectionError ||
+      DioExceptionType.connectionTimeout ||
+      DioExceptionType.sendTimeout ||
+      DioExceptionType.receiveTimeout => true,
+      _ => false,
+    };
+  }
+  return error is SocketException || error is TimeoutException;
+}
+
+/// Short stage label for download logs.
+@visibleForTesting
+String downloadStageOf(Object error) {
+  if (error is DioException) {
+    return switch (error.type) {
+      DioExceptionType.connectionError => 'connect',
+      DioExceptionType.connectionTimeout => 'connect-timeout',
+      DioExceptionType.sendTimeout => 'send-timeout',
+      DioExceptionType.receiveTimeout => 'receive-timeout',
+      DioExceptionType.badCertificate => 'tls',
+      DioExceptionType.badResponse => 'http-${error.response?.statusCode ?? 0}',
+      _ => error.type.name,
+    };
+  }
+  if (error is SocketException) return 'connect';
+  if (error is TimeoutException) return 'timeout';
+  return 'other';
 }

@@ -406,7 +406,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get desc =>
-      'ClashMetaベースのマルチプラットフォーム対応プロキシクライアント。シンプルで使いやすく、オープンソースで広告もありません。';
+      '私たちの使命は、最速で最も安定したVPNをユーザーに届けることです！';
 
   @override
   String get startVpn => 'VPNを起動しています…';

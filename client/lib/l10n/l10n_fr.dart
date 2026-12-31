@@ -426,7 +426,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get desc =>
-      'Un client proxy multiplateforme basé sur ClashMeta, simple d’utilisation, open source et sans publicité.';
+      'Notre mission : offrir aux utilisateurs le VPN le plus rapide et le plus stable !';
 
   @override
   String get startVpn => 'Démarrage du VPN…';

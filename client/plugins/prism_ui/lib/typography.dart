@@ -14,7 +14,9 @@ enum AppTextStyle {
   headline(17, 22, weight: FontWeight.w600),
   body(17, 22),
   callout(16, 21),
+  headlineSmall(16, 21, weight: FontWeight.w600),
   subheadline(15, 20),
+  subheadlineSmall(14, 19),
   footnote(13, 18),
   caption1(12, 16),
   caption2(11, 13);

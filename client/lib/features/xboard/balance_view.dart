@@ -11,6 +11,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'alipay_pay.dart';
 import 'alipay_webview.dart';
 import 'models.dart';
 import 'wechat_pay.dart';
@@ -59,12 +60,21 @@ String wxAppPayStatusPromptText(int? status, {required bool timedOut}) {
   return '等待支付…请在微信完成支付，返回后本页自动确认到账。';
 }
 
-/// Same four states for Alipay web payment in the app WebView.
+/// Same four states for Alipay web payment in the app WebView
+/// (desktop only from v0.2.41; phones pay in the Alipay app).
 String alipayPayStatusPromptText(int? status, {required bool timedOut}) {
   if (status == 1 || status == 2 || timedOut) {
     return payStatusPromptText(status, timedOut: timedOut);
   }
   return '等待支付…请在支付宝收银台完成支付，返回后本页自动确认到账。';
+}
+
+/// Same four states for Alipay APP payment, without web wording.
+String alipayAppPayStatusPromptText(int? status, {required bool timedOut}) {
+  if (status == 1 || status == 2 || timedOut) {
+    return payStatusPromptText(status, timedOut: timedOut);
+  }
+  return '等待支付…请在支付宝完成支付，返回后本页自动确认到账。';
 }
 
 /// Platform tag the server filters payment methods by.
@@ -127,6 +137,11 @@ class XboardPaymentResultSection extends StatelessWidget {
             localizeZh(
               checkout.isWeChatApp
                   ? wxAppPayStatusPromptText(
+                      effectiveStatus,
+                      timedOut: timedOut,
+                    )
+                  : checkout.isAlipayApp
+                  ? alipayAppPayStatusPromptText(
                       effectiveStatus,
                       timedOut: timedOut,
                     )
@@ -207,10 +222,9 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView>
   Timer? _successTimer;
   var _pollCount = 0;
 
-  /// Quick tiers come from the server pricing block only; before it
-  /// syncs there are no invented tiers, just the custom amount.
-  List<int> get _quickAmounts =>
-      ref.read(xboardProvider).pricing?.rechargeTiersCents ?? const [];
+  /// Quick tiers are the three subscription annual fees
+  /// (¥240/¥456/¥840, v0.2.41); custom amounts stay unlimited.
+  List<int> get _quickAmounts => rechargeAnnualTiersCents;
 
   @override
   void initState() {
@@ -220,8 +234,9 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView>
     _amountController = TextEditingController(
       text: initial == null ? '' : (initial / 100).toStringAsFixed(2),
     );
-    final tiers = _quickAmounts;
-    _selectedCents = initial == null && tiers.isNotEmpty ? tiers.first : null;
+    // No tier is preselected: the pay buttons stay greyed until
+    // the user picks an annual tier or types a custom amount.
+    _selectedCents = null;
     unawaited(_bootstrap());
   }
 
@@ -314,10 +329,30 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView>
         return;
       }
       _startPolling();
-      // Type 3 (and type 1 webview) opens the Alipay cashier in
-      // the app WebView on phones; type 2 launches WeChat; other
+      // Phones pay in the payment apps only (v0.2.41): an Alipay
+      // orderStr launches the Alipay app via the SDK and never
+      // falls back to a web page; type 2 launches WeChat. The
+      // Alipay WebView cashier remains a desktop shape; other
       // type 1 jumps out; type 0 stays here showing the QR code.
-      if (result.isAlipayWebView && isPhonePlatform) {
+      final orderStr = result.aliOrderStr;
+      if (orderStr != null) {
+        final error = await launchAlipayAppPay(orderStr);
+        if (error != null && mounted) {
+          await dialogs.showAlert(
+            title: context.appLocalizations.tip,
+            message: TextSpan(text: localizeZh(error)),
+          );
+        }
+        return;
+      }
+      if (method.isAlipayApp) {
+        await dialogs.showAlert(
+          title: context.appLocalizations.tip,
+          message: TextSpan(text: localizeZh('支付宝支付发起失败，请重试，或在个人中心网页充值')),
+        );
+        return;
+      }
+      if (result.isAlipayWebView && !isPhonePlatform) {
         await _openAlipayCashier(result);
         return;
       }
@@ -441,27 +476,98 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView>
     }
   }
 
+  /// Phone pay row (v0.2.41): once an amount is set, two big
+  /// buttons pay directly in the WeChat / Alipay apps, each
+  /// carrying the amount; no amount greys both with the reason.
+  /// A channel the server has not opened stays visible, greyed,
+  /// with the personal-centre fallback named.
+  Widget _phonePayButtons(XboardState state, int amount) {
+    final methods = visiblePaymentMethods(state.paymentMethods, isPhone: true);
+    XboardPaymentMethod? byKind(bool Function(XboardPaymentMethod) test) {
+      for (final method in methods) {
+        if (test(method)) return method;
+      }
+      return null;
+    }
+
+    final wechat = byKind((m) => m.isWeChatApp);
+    final alipay = byKind((m) => m.isAlipayApp);
+    Widget button({
+      required String label,
+      required Color color,
+      required XboardPaymentMethod? method,
+    }) {
+      final enabled = !_busy && amount > 0 && method != null;
+      return Expanded(
+        child: SizedBox(
+          height: 56,
+          child: FilledButton(
+            style: ButtonStyle.from(
+              shape: AppShape.all(16),
+              backgroundColor: color,
+              disabledBackgroundColor: const Color(0xFFBDBDBD),
+              foregroundColor: const Color(0xFFFFFFFF),
+              disabledForegroundColor: const Color(0xFFFFFFFF),
+            ),
+            onPressed: enabled ? () => _rechargeWith(method) : null,
+            child: Text(
+              localizeZh(amount > 0 ? '$label ${formatCents(amount)}' : label),
+            ),
+          ),
+        ),
+      );
+    }
+
+    final hint = amount <= 0
+        ? '先选充值金额'
+        : wechat == null && alipay == null
+        ? '暂无可用支付方式，可在个人中心网页充值'
+        : alipay == null
+        ? '支付宝支付暂未开通，可用微信支付，或在个人中心网页充值'
+        : wechat == null
+        ? '微信支付暂未开通，可用支付宝支付，或在个人中心网页充值'
+        : '点按直接跳转支付 App，返回后自动确认到账';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: Row(
+            spacing: 12,
+            children: [
+              button(
+                label: '微信支付',
+                color: const Color(0xFF07C160),
+                method: wechat,
+              ),
+              button(
+                label: '支付宝支付',
+                color: const Color(0xFF1677FF),
+                method: alipay,
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+          child: Text(
+            localizeZh(hint),
+            style: context.listSubtitleStyle,
+            textAlign: TextAlign.center,
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
     final state = ref.watch(xboardProvider);
-    // Select the first server tier once pricing lands, if the user
-    // has not picked or typed an amount yet.
-    ref.listen(xboardProvider.select((s) => s.pricing), (_, pricing) {
-      final tiers = pricing?.rechargeTiersCents ?? const <int>[];
-      if (tiers.isNotEmpty &&
-          _selectedCents == null &&
-          _amountController.text.isEmpty &&
-          widget.initialAmountCents == null &&
-          mounted) {
-        setState(() => _selectedCents = tiers.first);
-      }
-    });
     final balance = state.balanceInfo?.balance ?? state.userInfo?.balance;
     final logs = state.balanceInfo?.logs ?? const <XboardBalanceLog>[];
     final checkout = _checkout;
     final amount = _amountCents ?? 0;
-    final suggestedCents = state.pricing?.minRechargeCents;
     return Scaffold(
       title: appLocalizations.xboardRecharge,
       isLoading: _busy || state.busy,
@@ -516,11 +622,7 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView>
                     localizeZh(xboardTrafficPriceLine(state.pricing)),
                   ),
                   subtitle: Text(
-                    localizeZh(
-                      suggestedCents != null && suggestedCents > 0
-                          ? '建议充值 ${formatCents(suggestedCents)} 以上，自定义金额任意正数'
-                          : '自定义金额任意正数',
-                    ),
+                    localizeZh('按套餐年费充值 ¥240/¥456/¥840，自定义金额任意正数'),
                   ),
                 ),
               ],
@@ -532,13 +634,15 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView>
                   for (final cents in _quickAmounts)
                     DecorationListItem(
                       title: Text(formatCents(cents)),
-                      subtitle: state.pricing?.hkdOfCents(cents) == null
-                          ? null
-                          : Text(
-                              localizeZh(
-                                '约 HK\$${state.pricing!.hkdOfCents(cents)!.toStringAsFixed(2)}（港币汇算）',
-                              ),
-                            ),
+                      subtitle: Text(
+                        localizeZh(
+                          [
+                            rechargeAnnualTierLabel(cents),
+                            if (state.pricing?.hkdOfCents(cents) != null)
+                              '约 HK\$${state.pricing!.hkdOfCents(cents)!.toStringAsFixed(2)}（港币汇算）',
+                          ].where((part) => part.isNotEmpty).join(' · '),
+                        ),
+                      ),
                       trailing: _selectedCents == cents
                           ? const GlyphIcon(AppGlyphs.check)
                           : null,
@@ -562,57 +666,64 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView>
                   ),
                 ],
               ),
-              generateSection(
-                title: appLocalizations.xboardPaymentMethod,
-                items: [
-                  for (final method in visiblePaymentMethods(
-                    state.paymentMethods,
-                    isPhone: isPhonePlatform,
-                  ))
-                    DecorationListItem(
-                      leading: const GlyphIcon(AppGlyphs.exchanges),
-                      title: Text(
-                        localizeZh(
-                          paymentMethodLabel(method, isPhone: isPhonePlatform),
-                        ),
-                      ),
-                      subtitle: Text(
-                        localizeZh(
-                          method.isWeChatApp
-                              ? '跳转微信完成支付，返回后自动确认到账'
-                              : method.isAlipay && isPhonePlatform
-                              ? '在 App 内直接打开支付宝收银台，支付后自动返回刷新'
-                              : method.isWeChatScan
-                              ? '扫码完成支付，本页自动确认到账'
-                              : '打开支付页面完成支付',
-                        ),
-                      ),
-                      trailing: amount > 0 ? Text(formatCents(amount)) : null,
-                      onPressed: _busy ? null : () => _rechargeWith(method),
-                    ),
-                  if (visiblePaymentMethods(
-                    state.paymentMethods,
-                    isPhone: isPhonePlatform,
-                  ).isEmpty)
-                    DecorationListItem(
-                      title: Text(appLocalizations.xboardPaymentMethod),
-                      subtitle: Text(localizeZh('暂无可用支付方式，点击重试')),
-                      onPressed: () {
-                        unawaited(
-                          globalState.safeRun(
-                            () => ref
-                                .read(xboardProvider.notifier)
-                                .refreshPaymentMethods(
-                                  platform: paymentPlatformTag,
-                                ),
-                            silence: false,
-                            title: appLocalizations.xboardPaymentMethod,
+              if (isPhonePlatform)
+                generateSection(
+                  title: appLocalizations.xboardPaymentMethod,
+                  items: [_phonePayButtons(state, amount)],
+                )
+              else
+                generateSection(
+                  title: appLocalizations.xboardPaymentMethod,
+                  items: [
+                    for (final method in visiblePaymentMethods(
+                      state.paymentMethods,
+                      isPhone: isPhonePlatform,
+                    ))
+                      DecorationListItem(
+                        leading: const GlyphIcon(AppGlyphs.exchanges),
+                        title: Text(
+                          localizeZh(
+                            paymentMethodLabel(
+                              method,
+                              isPhone: isPhonePlatform,
+                            ),
                           ),
-                        );
-                      },
-                    ),
-                ],
-              ),
+                        ),
+                        subtitle: Text(
+                          localizeZh(
+                            method.isWeChatApp
+                                ? '跳转微信完成支付，返回后自动确认到账'
+                                : method.isWeChatScan
+                                ? '扫码完成支付，本页自动确认到账'
+                                : '打开支付页面完成支付',
+                          ),
+                        ),
+                        trailing: amount > 0 ? Text(formatCents(amount)) : null,
+                        onPressed: _busy ? null : () => _rechargeWith(method),
+                      ),
+                    if (visiblePaymentMethods(
+                      state.paymentMethods,
+                      isPhone: isPhonePlatform,
+                    ).isEmpty)
+                      DecorationListItem(
+                        title: Text(appLocalizations.xboardPaymentMethod),
+                        subtitle: Text(localizeZh('暂无可用支付方式，点击重试')),
+                        onPressed: () {
+                          unawaited(
+                            globalState.safeRun(
+                              () => ref
+                                  .read(xboardProvider.notifier)
+                                  .refreshPaymentMethods(
+                                    platform: paymentPlatformTag,
+                                  ),
+                              silence: false,
+                              title: appLocalizations.xboardPaymentMethod,
+                            ),
+                          );
+                        },
+                      ),
+                  ],
+                ),
             ] else ...[
               XboardPaymentResultSection(
                 checkout: checkout,
@@ -620,7 +731,7 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView>
                 timedOut: _timedOut,
                 onCheck: _busy ? null : () => unawaited(_check()),
                 onRecheck: _busy ? null : _startPolling,
-                onReopenAlipay: _busy
+                onReopenAlipay: _busy || isPhonePlatform
                     ? null
                     : () => unawaited(_openAlipayCashier(checkout)),
               ),

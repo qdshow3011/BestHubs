@@ -12,6 +12,7 @@ class CommonAction extends _$CommonAction {
   var _trafficFlushing = false;
   DateTime? _trafficLastSnapshot;
   DateTime? _trafficLastAttempt;
+  var _trafficFailures = 0;
   final _trafficServers = TrafficServerCache();
 
   @override
@@ -104,7 +105,13 @@ class CommonAction extends _$CommonAction {
       return;
     }
     await _trafficSnapshot(now);
-    if (!trafficReportDue(_trafficLastAttempt, now)) return;
+    if (!trafficReportDue(
+      _trafficLastAttempt,
+      now,
+      consecutiveFailures: _trafficFailures,
+    )) {
+      return;
+    }
     await _trafficFlush();
   }
 
@@ -154,21 +161,32 @@ class CommonAction extends _$CommonAction {
 
   Future<void> _trafficFlush() async {
     if (_trafficFlushing || _trafficAccumulator.isEmpty) return;
-    if (!trafficReportDue(_trafficLastAttempt, DateTime.now())) return;
+    if (!trafficReportDue(
+      _trafficLastAttempt,
+      DateTime.now(),
+      consecutiveFailures: _trafficFailures,
+    )) {
+      return;
+    }
     _trafficFlushing = true;
     var attempted = false;
+    var stage = 'resolve';
+    var host = '';
     try {
       await _trafficLoad();
       final panel = await _resolveTrafficPanel();
       if (panel == null) return;
       attempted = true;
+      host = Uri.tryParse(panel.baseUrl)?.host ?? '';
       final client = ref.read(latencyReportClientFactoryProvider)(
         baseUrl: panel.baseUrl,
         authData: panel.authData,
       );
       final cacheKey = '${panel.baseUrl}\n${panel.authData}';
+      stage = 'fetch';
       final servers = await client.serverFetch(
         etag: _trafficServers.etagFor(cacheKey),
+        receiveTimeout: const Duration(seconds: 30),
       );
       final entries = mapTrafficReports(
         accumulator: _trafficAccumulator,
@@ -180,15 +198,29 @@ class CommonAction extends _$CommonAction {
         ),
       );
       if (entries.isEmpty) return;
+      stage = 'report';
       await client.reportTraffic(deviceKey: panel.deviceKey, entries: entries);
+      if (_trafficFailures > 0) {
+        commonPrint.log(
+          'Traffic report recovered after $_trafficFailures failure(s) '
+          '(host $host)',
+        );
+      }
+      _trafficFailures = 0;
     } catch (error) {
       // Log only: reporting must never surface UI or block the panel
       // calls the user is actually waiting on. Totals are cumulative
       // and persisted, so the backed-off retry loses nothing.
-      commonPrint.log(
-        'Traffic report failed: $error',
-        logLevel: coreFailureLogLevel(error),
-      );
+      // Repeat failures merge into one counted line (v0.2.41) with
+      // the stage and panel host, instead of a line per attempt.
+      _trafficFailures++;
+      if (_trafficFailures == 1 || _trafficFailures % 10 == 0) {
+        commonPrint.log(
+          'Traffic report failed x$_trafficFailures '
+          '(stage $stage, host $host): $error',
+          logLevel: coreFailureLogLevel(error),
+        );
+      }
     } finally {
       // Success, failure, and nothing-mappable all stamp the attempt:
       // the next try is at least trafficReportInterval out, not the

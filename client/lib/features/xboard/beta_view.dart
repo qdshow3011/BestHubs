@@ -20,16 +20,23 @@ String rewardLedgerLine(Map<String, Object?> entry) {
   return '$kind $signed$unit · ${xboardAsString(entry['remark'])}';
 }
 
-/// Subscription plan row: monthly fee, quota, per-GB price and
-/// the balance threshold, all from the server plan payload.
+/// Subscription plan row, simplified to one line (v0.2.41):
+/// `标准 ¥38/月 · 100GB，超额 ¥0.80/GB`. Threshold and annual fee
+/// ride in the row subtitle; the common line and rules sit below
+/// the plan list.
 String subscriptionPlanLine(Map<String, Object?> plan) {
   final monthly = xboardAsInt(plan['monthly_cents']);
   final quota = xboardAsInt(plan['quota_gb']);
-  final perGb = plan['per_gb_yuan'];
-  final threshold = xboardAsInt(plan['threshold_cents']);
-  return '${xboardAsString(plan['name'])} ${formatCents(monthly)}/月'
-      ' · 含 ${quota}GB · 折合 ¥$perGb/GB'
-      ' · 开通需余额 ${formatCents(threshold)}';
+  final overageRaw = xboardAsInt(plan['overage_cents_per_gb']);
+  final overage = overageRaw > 0 ? overageRaw : 80;
+  return '${xboardAsString(plan['name'])} ${formatCentsTrim(monthly)}/月'
+      ' · ${quota}GB，超额 ${formatCents(overage)}/GB';
+}
+
+/// ¥38.00 -> ¥38; fractional amounts keep their fen.
+String formatCentsTrim(int cents) {
+  final text = formatCents(cents);
+  return text.endsWith('.00') ? text.substring(0, text.length - 3) : text;
 }
 
 List<Map<String, Object?>> _mapList(Object? value) => [
@@ -110,196 +117,184 @@ class _RewardCenterViewState extends ConsumerState<RewardCenterView> {
     final d = _overview;
     return Scaffold(
       title: localizeZh('奖励中心'),
-      body: ListView(
-        padding: context.listInsets.page().copyWith(
-          top: context.sectionsTopPadding,
-          bottom: 20 + context.bottomInset,
-        ),
-        children: [
-          if (_error != null)
-            generateSection(
-              items: [
-                DecorationListItem(
-                  leading: const GlyphIcon(AppGlyphs.warning),
-                  title: Text(_error!),
-                  subtitle: Text(localizeZh('点按重试')),
-                  onPressed: () => unawaited(_load()),
-                ),
-              ],
-            )
-          else if (d == null)
-            generateSection(
-              items: [DecorationListItem(title: Text(localizeZh('加载中…')))],
-            )
-          else ...[
-            generateSection(
-              title: localizeZh('内测产品 · 奖励长期有效'),
-              items: [
-                DecorationListItem(
-                  leading: const GlyphIcon(AppGlyphs.info),
-                  title: Text(
-                    localizeZh(
-                      'BestHubs 为内测产品，注册、邀请与连续使用奖励'
-                      '为一套长期规则；赠送天数与流量不可提现、不可转让',
-                    ),
+      body: ListTextScope(
+        scale: ListTextScale.small,
+        child: ListView(
+          padding: context.listInsets.page().copyWith(
+            top: context.sectionsTopPadding,
+            bottom: 20 + context.bottomInset,
+          ),
+          children: [
+            if (_error != null)
+              generateSection(
+                items: [
+                  DecorationListItem(
+                    leading: const GlyphIcon(AppGlyphs.warning),
+                    title: Text(_error!),
+                    subtitle: Text(localizeZh('点按重试')),
+                    onPressed: () => unawaited(_load()),
                   ),
-                  subtitle: Text(
-                    localizeZh(
-                      xboardAsString(d['feedback_notice']).isEmpty
-                          ? '有问题请走帮助—工单'
-                          : xboardAsString(d['feedback_notice']),
-                    ),
-                  ),
-                ),
-                for (final notice in _mapList(d['notices']))
+                ],
+              )
+            else if (d == null)
+              generateSection(
+                items: [DecorationListItem(title: Text(localizeZh('加载中…')))],
+              )
+            else ...[
+              generateSection(
+                title: localizeZh('奖励长期有效'),
+                items: [
                   DecorationListItem(
                     leading: const GlyphIcon(AppGlyphs.info),
-                    title: Text(localizeZh(xboardAsString(notice['title']))),
-                    subtitle: Text(localizeZh(xboardAsString(notice['body']))),
-                  ),
-              ],
-            ),
-            generateSection(
-              title: localizeZh('赠送天数与流量'),
-              items: [
-                DecorationListItem(
-                  leading: const GlyphIcon(AppGlyphs.addCircle),
-                  title: Text(
-                    localizeZh(
-                      '剩余 ${xboardAsInt(d['remaining_days'])}天'
-                      ' / ${d['remaining_gb']}GB',
-                    ),
-                  ),
-                  subtitle: Text(
-                    localizeZh(
-                      '今年已获 +${xboardAsInt(d['granted_days'])}天'
-                      ' +${xboardAsInt(d['granted_gb'])}GB'
-                      '${xboardAsString(d['gb_nearest_expiry']).isEmpty ? '' : '；流量最近到期 ${xboardAsString(d['gb_nearest_expiry'])}'}'
-                      '${xboardAsString(d['days_nearest_expiry']).isEmpty ? '' : '；天数最近到期 ${xboardAsString(d['days_nearest_expiry'])}'}',
-                    ),
-                  ),
-                ),
-                if (xboardAsInt(d['stock_gift_balance_cents']) > 0)
-                  DecorationListItem(
-                    leading: const GlyphIcon(AppGlyphs.exchanges),
-                    title: Text(
+                    title: Text(localizeZh('赠送天数与流量不可提现、不可转让')),
+                    subtitle: Text(
                       localizeZh(
-                        xboardAsString(d['stock_gift_balance_label']).isEmpty
-                            ? '存量赠送余额（兑现中）'
-                            : xboardAsString(d['stock_gift_balance_label']),
+                        xboardAsString(d['feedback_notice']).isEmpty
+                            ? '有问题请走帮助—工单'
+                            : xboardAsString(d['feedback_notice']),
                       ),
                     ),
-                    trailing: Text(
-                      formatCents(xboardAsInt(d['stock_gift_balance_cents'])),
+                  ),
+                  for (final notice in _mapList(d['notices']))
+                    DecorationListItem(
+                      leading: const GlyphIcon(AppGlyphs.info),
+                      title: Text(localizeZh(xboardAsString(notice['title']))),
+                      subtitle: Text(
+                        localizeZh(xboardAsString(notice['body'])),
+                      ),
                     ),
-                  ),
-                DecorationListItem(
-                  leading: const GlyphIcon(AppGlyphs.clock),
-                  title: Text(localizeZh(_activating ? '激活中…' : '手动激活赠送天数')),
-                  subtitle: Text(
-                    localizeZh(
-                      '有订阅时顺延订阅到期日（扣费日不变）；'
-                      '无订阅时转为试用天数，激活日起算',
-                    ),
-                  ),
-                  onPressed:
-                      _activating || xboardAsInt(d['remaining_days']) <= 0
-                      ? null
-                      : () => unawaited(_activateDays()),
-                ),
-              ],
-            ),
-            generateSection(
-              title: localizeZh('进度'),
-              items: [
-                DecorationListItem(
-                  leading: const GlyphIcon(AppGlyphs.clock),
-                  title: Text(
-                    localizeZh('连续有效使用 ${xboardAsInt(d['streak'])} 天'),
-                  ),
-                  subtitle: Text(
-                    localizeZh(
-                      '7天进度 ${xboardAsInt(d['streak']).clamp(0, 7)}/7'
-                      '（+7天+10GB，每年 4 次）；'
-                      '30天进度 ${xboardAsInt(d['streak']).clamp(0, 30)}/30'
-                      '（+30天+30GB，每年 1 次）；'
-                      '有效日为连接成功且真实流量≥20MB，断日清零',
-                    ),
-                  ),
-                ),
-                DecorationListItem(
-                  leading: const GlyphIcon(AppGlyphs.link),
-                  title: Text(
-                    localizeZh(
-                      '邀请激活 ${xboardAsInt(d['invited_count'])}'
-                      '/${xboardAsInt(d['invite_max'])} 人（每年）',
-                    ),
-                  ),
-                  subtitle: Text(
-                    localizeZh(
-                      '好友经邀请注册并首次连接，双方各 +5GB'
-                      '（被邀请人首周共 15GB，含试用 10GB/7天）；'
-                      '好友首个有效使用日，双方各 +7天+10GB；'
-                      '好友充值不产生分成',
-                    ),
-                  ),
-                ),
-                DecorationListItem(
-                  leading: const GlyphIcon(AppGlyphs.copy),
-                  title: Text(
-                    localizeZh('邀请链接 ${xboardAsString(d['invite_link'])}'),
-                  ),
-                  subtitle: Text(
-                    localizeZh(
-                      '邀请码 ${xboardAsString(d['invite_code'])}，点按复制链接',
-                    ),
-                  ),
-                  onPressed: () {
-                    unawaited(dialogs.copy(xboardAsString(d['invite_link'])));
-                  },
-                ),
-                DecorationListItem(
-                  leading: const GlyphIcon(AppGlyphs.info),
-                  title: Text(localizeZh('封顶使用')),
-                  subtitle: Text(
-                    localizeZh(
-                      '本周 +${xboardAsInt(xboardAsMap(d['cap_week'])?['days'])}天'
-                      ' +${xboardAsInt(xboardAsMap(d['cap_week'])?['gb'])}GB'
-                      '（上限 +21天+30GB）；'
-                      '本年 +${xboardAsInt(xboardAsMap(d['cap_annual'])?['days'])}天'
-                      ' +${xboardAsInt(xboardAsMap(d['cap_annual'])?['gb'])}GB'
-                      '（年度上限 +90天+150GB，1月1日重置）',
-                    ),
-                  ),
-                ),
-                DecorationListItem(
-                  leading: const GlyphIcon(AppGlyphs.info),
-                  title: Text(localizeZh('消耗顺序')),
-                  subtitle: Text(
-                    localizeZh(
-                      '试用额度 → 赠送流量（最早到期）→ 订阅额度'
-                      ' → 超额/按量扣资金余额；月费只扣资金余额',
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            generateSection(
-              title: localizeZh('奖励账本流水'),
-              items: [
-                if (_mapList(d['ledger']).isEmpty)
-                  DecorationListItem(title: Text(localizeZh('暂无流水'))),
-                for (final entry in _mapList(d['ledger']))
+                ],
+              ),
+              generateSection(
+                title: localizeZh('赠送天数与流量'),
+                items: [
                   DecorationListItem(
-                    title: Text(localizeZh(rewardLedgerLine(entry))),
-                    subtitle: _dateOfEpoch(entry['created_at']).isEmpty
-                        ? null
-                        : Text(_dateOfEpoch(entry['created_at'])),
+                    leading: const GlyphIcon(AppGlyphs.addCircle),
+                    // Numbers keep the regular size (v0.2.41): only
+                    // the words around them shrink one point.
+                    title: Text(
+                      localizeZh(
+                        '剩余 ${xboardAsInt(d['remaining_days'])}天'
+                        ' / ${d['remaining_gb']}GB',
+                      ),
+                      style: const TextStyle(fontSize: 17),
+                    ),
+                    subtitle: Text(
+                      localizeZh(
+                        '今年已获 +${xboardAsInt(d['granted_days'])}天'
+                        ' +${xboardAsInt(d['granted_gb'])}GB'
+                        '${xboardAsString(d['gb_nearest_expiry']).isEmpty ? '' : '；流量最近到期 ${xboardAsString(d['gb_nearest_expiry'])}'}'
+                        '${xboardAsString(d['days_nearest_expiry']).isEmpty ? '' : '；天数最近到期 ${xboardAsString(d['days_nearest_expiry'])}'}',
+                      ),
+                    ),
                   ),
-              ],
-            ),
+                  if (xboardAsInt(d['stock_gift_balance_cents']) > 0)
+                    DecorationListItem(
+                      leading: const GlyphIcon(AppGlyphs.exchanges),
+                      title: Text(
+                        localizeZh(
+                          xboardAsString(d['stock_gift_balance_label']).isEmpty
+                              ? '存量赠送余额（兑现中）'
+                              : xboardAsString(d['stock_gift_balance_label']),
+                        ),
+                      ),
+                      trailing: Text(
+                        formatCents(xboardAsInt(d['stock_gift_balance_cents'])),
+                      ),
+                    ),
+                  DecorationListItem(
+                    leading: const GlyphIcon(AppGlyphs.clock),
+                    title: Text(localizeZh(_activating ? '激活中…' : '手动激活赠送天数')),
+                    subtitle: Text(localizeZh('天数可激活试用，或顺延订阅')),
+                    onPressed:
+                        _activating || xboardAsInt(d['remaining_days']) <= 0
+                        ? null
+                        : () => unawaited(_activateDays()),
+                  ),
+                ],
+              ),
+              generateSection(
+                title: localizeZh('进度'),
+                items: [
+                  DecorationListItem(
+                    leading: const GlyphIcon(AppGlyphs.clock),
+                    title: Text(
+                      localizeZh('连续有效使用 ${xboardAsInt(d['streak'])} 天'),
+                    ),
+                    subtitle: Text(
+                      localizeZh(
+                        '连用 7 天，送 7 天+10GB（每年 4 次）；'
+                        '连用 30 天，送 30 天+30GB（每年 1 次）',
+                      ),
+                    ),
+                  ),
+                  DecorationListItem(
+                    leading: const GlyphIcon(AppGlyphs.link),
+                    title: Text(
+                      localizeZh(
+                        '邀请激活 ${xboardAsInt(d['invited_count'])}'
+                        '/${xboardAsInt(d['invite_max'])} 人（每年）',
+                      ),
+                    ),
+                    subtitle: Text(
+                      localizeZh(
+                        '邀好友首连，双方各送 5GB；'
+                        '好友用起来，双方各送 7 天+10GB；充值不分成',
+                      ),
+                    ),
+                  ),
+                  DecorationListItem(
+                    leading: const GlyphIcon(AppGlyphs.copy),
+                    title: Text(
+                      localizeZh('邀请链接 ${xboardAsString(d['invite_link'])}'),
+                    ),
+                    subtitle: Text(
+                      localizeZh(
+                        '邀请码 ${xboardAsString(d['invite_code'])}，点按复制链接',
+                      ),
+                    ),
+                    onPressed: () {
+                      unawaited(dialogs.copy(xboardAsString(d['invite_link'])));
+                    },
+                  ),
+                  DecorationListItem(
+                    leading: const GlyphIcon(AppGlyphs.info),
+                    title: Text(localizeZh('封顶使用')),
+                    subtitle: Text(
+                      localizeZh(
+                        '本周 +${xboardAsInt(xboardAsMap(d['cap_week'])?['days'])}天'
+                        '+${xboardAsInt(xboardAsMap(d['cap_week'])?['gb'])}GB'
+                        '（上限 21天+30GB）；'
+                        '本年 +${xboardAsInt(xboardAsMap(d['cap_annual'])?['days'])}天'
+                        '+${xboardAsInt(xboardAsMap(d['cap_annual'])?['gb'])}GB'
+                        '（上限 90天+150GB）',
+                      ),
+                    ),
+                  ),
+                  DecorationListItem(
+                    leading: const GlyphIcon(AppGlyphs.info),
+                    title: Text(localizeZh('消耗顺序')),
+                    subtitle: Text(localizeZh('先用赠送，再用订阅额度，超出扣余额')),
+                  ),
+                ],
+              ),
+              generateSection(
+                title: localizeZh('奖励账本流水'),
+                items: [
+                  if (_mapList(d['ledger']).isEmpty)
+                    DecorationListItem(title: Text(localizeZh('暂无流水'))),
+                  for (final entry in _mapList(d['ledger']))
+                    DecorationListItem(
+                      title: Text(localizeZh(rewardLedgerLine(entry))),
+                      subtitle: _dateOfEpoch(entry['created_at']).isEmpty
+                          ? null
+                          : Text(_dateOfEpoch(entry['created_at'])),
+                    ),
+                ],
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -368,6 +363,15 @@ class _SubscriptionViewState extends ConsumerState<SubscriptionView> {
     }
   }
 
+  int _selectedThreshold(List<Map<String, Object?>> plans) {
+    for (final plan in plans) {
+      if (xboardAsString(plan['code']) == _selectedPlan) {
+        return xboardAsInt(plan['threshold_cents']);
+      }
+    }
+    return 0;
+  }
+
   @override
   Widget build(BuildContext context) {
     final d = _overview;
@@ -430,7 +434,9 @@ class _SubscriptionViewState extends ConsumerState<SubscriptionView> {
                 ListItem.open(
                   leading: const GlyphIcon(AppGlyphs.addCircle),
                   title: Text(localizeZh('充值')),
-                  subtitle: Text(localizeZh('订阅的余额来源；充 ¥500 标准档约够一年')),
+                  subtitle: Text(
+                    localizeZh('按年费充值：¥240/¥456/¥840，标准档 ¥456 够一年'),
+                  ),
                   widget: const XboardBalanceView(),
                 ),
               ],
@@ -519,10 +525,9 @@ class _SubscriptionViewState extends ConsumerState<SubscriptionView> {
                     title: Text(localizeZh(subscriptionPlanLine(plan))),
                     subtitle: Text(
                       localizeZh(
-                        '设备 ${xboardAsInt(plan['device_limit'])} 台；'
-                        '超额 ${formatCents(xboardAsInt(plan['overage_cents_per_gb']))}/GB；'
-                        '额度不结转，节点倍率计入额度；'
-                        '${xboardAsString(plan['price_note'])}',
+                        '年费 ${formatCentsTrim(xboardAsInt(plan['monthly_cents']) * 12)}'
+                        ' · 开通需余额 ${formatCentsTrim(xboardAsInt(plan['threshold_cents']))}'
+                        '${xboardAsString(plan['code']) == 'standard' ? ' · 主推' : ''}',
                       ),
                     ),
                     onPressed: entryOpen
@@ -531,7 +536,50 @@ class _SubscriptionViewState extends ConsumerState<SubscriptionView> {
                           )
                         : null,
                   ),
+                DecorationListItem(
+                  leading: const GlyphIcon(AppGlyphs.info),
+                  title: Text(localizeZh('年订阅按月扣费，随时取消；按量 ¥0.95/GB')),
+                  subtitle: Text(
+                    localizeZh(
+                      '订阅规则：开通当天扣首月，额度即时生效；'
+                      '余额不足宽限 7 天，不产生欠费；额度不结转；'
+                      '取消月末生效，变更套餐下周期生效；'
+                      '首月超额费不超过当月月费',
+                    ),
+                  ),
+                ),
+                if (entryOpen &&
+                    subscription != null &&
+                    _selectedPlan != null &&
+                    _selectedPlan != xboardAsString(subscription['plan_code']))
+                  DecorationListItem(
+                    leading: const GlyphIcon(AppGlyphs.refresh),
+                    title: Text(localizeZh(_busy ? '变更中…' : '变更套餐')),
+                    subtitle: Text(localizeZh('下个扣费周期生效，本期不变')),
+                    onPressed: _busy
+                        ? null
+                        : () => unawaited(
+                            _run(
+                              () => ref
+                                  .read(xboardProvider.notifier)
+                                  .subscriptionChangePlan(_selectedPlan!),
+                            ),
+                          ),
+                  ),
                 if (entryOpen && subscription == null) ...[
+                  if (_selectedPlan != null &&
+                      _selectedThreshold(plans) >
+                          xboardAsInt(d['balance_cents']))
+                    DecorationListItem(
+                      leading: const GlyphIcon(AppGlyphs.warning),
+                      title: Text(
+                        localizeZh(
+                          '余额还差 ${formatCents(_selectedThreshold(plans) - xboardAsInt(d['balance_cents']))}，'
+                          '建议按年费充值 ¥240/¥456/¥840',
+                        ),
+                      ),
+                      subtitle: Text(localizeZh('点上方「充值」补足后再开通')),
+                    ),
                   DecorationListItem(
                     leading: const GlyphIcon(AppGlyphs.info),
                     title: Text(localizeZh('我已确认月费、扣费日、含额度、超额单价与取消规则')),
@@ -549,7 +597,12 @@ class _SubscriptionViewState extends ConsumerState<SubscriptionView> {
                         '余额不足进 7 天宽限，不产生欠费',
                       ),
                     ),
-                    onPressed: _busy || !_confirmed || _selectedPlan == null
+                    onPressed:
+                        _busy ||
+                            !_confirmed ||
+                            _selectedPlan == null ||
+                            _selectedThreshold(plans) >
+                                xboardAsInt(d['balance_cents'])
                         ? null
                         : () => unawaited(
                             _run(

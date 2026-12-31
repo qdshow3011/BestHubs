@@ -219,8 +219,22 @@ List<TrafficReportEntry> mapTrafficReports({
 /// every 10s snapshot tick with a full server fetch each time.
 const trafficReportInterval = Duration(seconds: 60);
 
-bool trafficReportDue(DateTime? lastAttempt, DateTime now) =>
-    lastAttempt == null || now.difference(lastAttempt) >= trafficReportInterval;
+bool trafficReportDue(
+  DateTime? lastAttempt,
+  DateTime now, {
+  int consecutiveFailures = 0,
+}) =>
+    lastAttempt == null ||
+    now.difference(lastAttempt) >= trafficReportBackoff(consecutiveFailures);
+
+/// Retry spacing after failures (v0.2.41): 60s doubling per
+/// consecutive failure, capped at 16 minutes, so a dead route
+/// neither hammers the panel nor floods the log; success resets.
+Duration trafficReportBackoff(int consecutiveFailures) {
+  if (consecutiveFailures <= 0) return trafficReportInterval;
+  final shift = consecutiveFailures > 4 ? 4 : consecutiveFailures;
+  return trafficReportInterval * (1 << shift);
+}
 
 /// Last server list the traffic report mapped against, kept with its
 /// ETag so repeat reports send If-None-Match instead of pulling the

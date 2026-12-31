@@ -10,14 +10,20 @@ void main() {
     XboardPaymentMethod(id: 1, name: '支付宝', payType: 'alipay', mode: 'web'),
     XboardPaymentMethod(id: 2, name: '微信扫码支付', payType: 'wxpay', mode: 'qr'),
     XboardPaymentMethod(id: 3, name: '微信APP支付', payType: 'wxapp', mode: 'app'),
+    XboardPaymentMethod(
+      id: 4,
+      name: '支付宝APP支付',
+      payType: 'aliapp',
+      mode: 'app',
+    ),
   ];
 
-  test('phone recharge shows WeChat APP plus Alipay web, no scan', () {
+  test('phone recharge shows WeChat APP plus Alipay APP only (v0.2.41)', () {
     final visible = visiblePaymentMethods(methods, isPhone: true);
-    expect(visible.map((m) => m.id), [1, 3]);
+    expect(visible.map((m) => m.id), [3, 4]);
     expect(visible.map((m) => paymentMethodLabel(m, isPhone: true)), [
-      '支付宝网页支付',
       '微信APP支付',
+      '支付宝APP支付',
     ]);
     expect(visiblePaymentMethods(methods, isPhone: false).map((m) => m.id), [
       1,
@@ -127,9 +133,7 @@ void main() {
       'per_gb_yuan': 0.38,
       'threshold_cents': 11400,
     });
-    expect(line, contains('标准 ¥38.00/月'));
-    expect(line, contains('含 100GB'));
-    expect(line, contains('开通需余额 ¥114.00'));
+    expect(line, '标准 ¥38/月 · 100GB，超额 ¥0.80/GB');
   });
 
   test('renamed nodes stay distinct, duplicate names merge once', () {

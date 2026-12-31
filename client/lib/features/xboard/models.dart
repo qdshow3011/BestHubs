@@ -438,9 +438,10 @@ class XboardTrialInfo {
 /// `traffic_price_yuan_per_gb`, `traffic_price_hkd_per_gb`,
 /// `hkd_cny_rate`, `recharge_min_cents`, `recharge_tiers_cents`,
 /// `token_price_multiplier`, `usd_cny_rate`. Legacy spellings stay
-/// readable. Display fallbacks are the current rates only (¥0.35/GB,
-/// ¥100 minimum, 100/200/500/1000 tiers) for panels that send no
-/// pricing at all; a synced value always wins.
+/// readable. Display fallbacks are the current rates only (¥0.95/GB
+/// pay-as-you-go from v0.2.41, annual-fee recharge tiers
+/// ¥240/¥456/¥840) for panels that send no pricing at all; a synced
+/// value always wins.
 class XboardPricing {
   const XboardPricing({
     this.trafficCnyPerGb,
@@ -519,8 +520,8 @@ class XboardPricing {
   final List<int> rechargeTiersCents;
   final int? balanceWarnCents;
 
-  /// Display unit price: synced value, else the current ¥0.35/GB.
-  double get trafficCnyPerGbOrDefault => trafficCnyPerGb ?? 0.35;
+  /// Display unit price: synced value, else the current ¥0.95/GB.
+  double get trafficCnyPerGbOrDefault => trafficCnyPerGb ?? 0.95;
 
   /// HKD reference unit price: synced value, else converted from the
   /// CNY price at the synced rate; null when neither is known.
@@ -535,7 +536,7 @@ class XboardPricing {
 
   List<int> get rechargeTiersCentsOrDefault => rechargeTiersCents.isNotEmpty
       ? rechargeTiersCents
-      : const [10000, 20000, 50000, 100000];
+      : rechargeAnnualTiersCents;
 
   /// HKD reference for a CNY cents amount; null without a synced rate.
   double? hkdOfCents(int cents) {
@@ -547,9 +548,9 @@ class XboardPricing {
 
 /// One-line traffic price for home / mine / recharge display, always
 /// from synced pricing (current-rate fallback only when unsynced):
-/// `流量 ¥0.35/GB · 约 HK$0.38/GB（港币汇算，扣费以人民币为准）`.
+/// `流量 ¥0.95/GB · 约 HK$1.03/GB（港币汇算，扣费以人民币为准）`.
 String xboardTrafficPriceLine(XboardPricing? pricing) {
-  final cny = pricing?.trafficCnyPerGbOrDefault ?? 0.35;
+  final cny = pricing?.trafficCnyPerGbOrDefault ?? 0.95;
   final hkd = pricing?.trafficHkdPerGbOrNull;
   final base = '流量 ¥${cny.toStringAsFixed(2)}/GB';
   if (hkd == null) return base;
@@ -824,6 +825,19 @@ class XboardServerGroups {
   final int? groupId;
 }
 
+/// Recharge quick tiers are the three subscription annual fees
+/// (v0.2.41): ¥240 basic / ¥456 standard (main) / ¥840 heavy, i.e.
+/// monthly fee x 12. Custom amounts stay unlimited.
+const rechargeAnnualTiersCents = [24000, 45600, 84000];
+
+/// Annual-tier caption under the amount; empty for other amounts.
+String rechargeAnnualTierLabel(int cents) => switch (cents) {
+  24000 => '基础套餐一年',
+  45600 => '标准套餐一年 · 主推',
+  84000 => '重度套餐一年',
+  _ => '',
+};
+
 class XboardPaymentMethod {
   const XboardPaymentMethod({
     required this.id,
@@ -862,23 +876,28 @@ class XboardPaymentMethod {
   final int handlingFeePercent;
 
   /// Server channel code: alipay (website), wxpay (scan), wxapp
-  /// (WeChat APP). Empty on older panels.
+  /// (WeChat APP), aliapp (Alipay APP). Empty on older panels.
   final String payType;
 
   /// web | qr | app, as the server labels the launch shape.
   final String mode;
   final List<String> platforms;
 
-  bool get isWeChatApp => payType == 'wxapp' || mode == 'app';
+  bool get isAlipayApp => payType == 'aliapp';
+
+  /// mode 'app' alone is the legacy WeChat shape; an aliapp row also
+  /// carries mode 'app' and must never read as WeChat.
+  bool get isWeChatApp =>
+      payType == 'wxapp' || (mode == 'app' && !isAlipayApp && !isAlipay);
 
   bool get isAlipay => payType == 'alipay';
 
   bool get isWeChatScan => payType == 'wxpay' || mode == 'qr';
 }
 
-/// Payment methods a platform may show (v0.2.40): phones show
-/// WeChat APP pay plus Alipay web pay (in-app WebView straight to
-/// the cashier), never WeChat scan; desktop/web keep Alipay
+/// Payment methods a platform may show (v0.2.41): phones show
+/// WeChat APP pay plus Alipay APP pay only — Alipay website pay
+/// and WeChat scan are retired on phones; desktop/web keep Alipay
 /// website plus WeChat scan. Older panels send no pay_type; then
 /// the list stays as sent rather than hiding everything.
 List<XboardPaymentMethod> visiblePaymentMethods(
@@ -890,7 +909,9 @@ List<XboardPaymentMethod> visiblePaymentMethods(
   }
   return [
     for (final method in methods)
-      if (isPhone ? method.isWeChatApp || method.isAlipay : !method.isWeChatApp)
+      if (isPhone
+          ? method.isWeChatApp || method.isAlipayApp
+          : !method.isWeChatApp && !method.isAlipayApp)
         method,
   ];
 }
@@ -899,7 +920,8 @@ List<XboardPaymentMethod> visiblePaymentMethods(
 /// so no gateway brand or scan wording reaches the phone page.
 String paymentMethodLabel(XboardPaymentMethod method, {required bool isPhone}) {
   if (method.isWeChatApp) return '微信APP支付';
-  if (method.isAlipay) return isPhone ? '支付宝网页支付' : '支付宝';
+  if (method.isAlipayApp) return '支付宝APP支付';
+  if (method.isAlipay) return '支付宝';
   if (method.isWeChatScan) return '微信扫码支付';
   return method.name;
 }
@@ -1071,6 +1093,48 @@ class XboardCheckoutResult {
     }
     return (action: action, fields: fields);
   }
+
+  /// Alipay APP order string (`alipay.trade.app.pay` signed
+  /// orderStr) for the native SDK, parsed defensively because the
+  /// server contract landed in parallel (v0.2.41): data may be the
+  /// bare string or a map carrying it under orderStr / order_str /
+  /// orderInfo / order_info / pay_info. A payload carrying a URL
+  /// (website pay / gateway page) is never an orderStr — the phone
+  /// must not fall back to web pay — and the Alipay markers must
+  /// be present so a half payload never launches the SDK.
+  String? get aliOrderStr {
+    if (type == -1 || type == 0 || type == 3) return null;
+    final data = this.data;
+    final raw = switch (data) {
+      final String text => text,
+      _ => () {
+        final map = xboardAsMap(data);
+        if (map == null) return '';
+        for (final key in const [
+          'orderStr',
+          'order_str',
+          'orderInfo',
+          'order_info',
+          'pay_info',
+        ]) {
+          final value = map[key];
+          if (value is String && value.isNotEmpty) return value;
+        }
+        return '';
+      }(),
+    };
+    if (raw.isEmpty || raw.contains('://')) return null;
+    final lower = raw.toLowerCase();
+    if (lower.contains('kepay') || lower.contains('open-hubs.com')) {
+      return null;
+    }
+    final hasMarkers =
+        lower.contains('app_id=') &&
+        (lower.contains('biz_content=') || lower.contains('sign='));
+    return hasMarkers ? raw : null;
+  }
+
+  bool get isAlipayApp => aliOrderStr != null;
 
   bool get isPaid => type == -1;
 
