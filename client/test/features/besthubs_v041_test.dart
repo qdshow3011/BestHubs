@@ -47,8 +47,10 @@ void main() {
       isNull,
     );
     expect(
-      XboardCheckoutResult.fromJson({'type': 4, 'data': 'app_id=1'})
-          .aliOrderStr,
+      XboardCheckoutResult.fromJson({
+        'type': 4,
+        'data': 'app_id=1',
+      }).aliOrderStr,
       isNull,
     );
     expect(

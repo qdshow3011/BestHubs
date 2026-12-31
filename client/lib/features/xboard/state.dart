@@ -625,11 +625,12 @@ class Xboard extends _$Xboard {
       return running.then((_) => syncAccount(importProfile: true));
     }
     _syncingImports = importProfile;
-    return _syncing = _syncAccount(importProfile: importProfile)
-        .whenComplete(() {
-          _syncing = null;
-          _syncingImports = false;
-        });
+    return _syncing = _syncAccount(importProfile: importProfile).whenComplete(
+      () {
+        _syncing = null;
+        _syncingImports = false;
+      },
+    );
   }
 
   /// Syncs the panel account when the last successful sync is older than

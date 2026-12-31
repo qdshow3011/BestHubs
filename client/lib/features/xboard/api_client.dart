@@ -13,10 +13,8 @@ import 'latency_report.dart';
 import 'models.dart';
 import 'traffic_report.dart';
 
-typedef LatencyReportClientFactory = XboardApiClient Function({
-  required String baseUrl,
-  String? authData,
-});
+typedef LatencyReportClientFactory =
+    XboardApiClient Function({required String baseUrl, String? authData});
 
 /// Builds the panel client a latency report is sent through. Tests override
 /// it with a client backed by a Dio that answers from fixtures.
@@ -1392,10 +1390,8 @@ class XboardApiClient {
           for (final item in items)
             if (xboardAsMap(item) case final map?)
               if (xboardAsString(map['word']).isNotEmpty)
-                xboardAsString(map['word'])
-                    .toLowerCase(): aiWordProgressFromServerItem(
-                  map,
-                ),
+                xboardAsString(map['word']).toLowerCase():
+                    aiWordProgressFromServerItem(map),
       },
       dailyGoal: (state?['daily_goal'] as num?)?.toInt(),
       history: {
