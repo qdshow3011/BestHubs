@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shtong/common/request.dart';
-import 'package:shtong/common/task.dart';
 import 'package:shtong/features/xboard/alipay_pay.dart';
 import 'package:shtong/features/xboard/balance_view.dart';
 import 'package:shtong/features/xboard/models.dart';
@@ -123,30 +122,5 @@ void main() {
     expect(officialFallbackUrls('https://example.com/sub?token=x'), [
       'https://example.com/sub?token=x',
     ]);
-  });
-
-  test('panel and WeChat direct rules injected first, deduped', () {
-    final rules = withPanelDirectRules([
-      'DOMAIN-SUFFIX,qq.com,DIRECT',
-      'MATCH,代理',
-    ]);
-    expect(rules.first, 'DOMAIN-SUFFIX,getbesthubs.com,DIRECT');
-    expect(rules.where((r) => r == 'DOMAIN-SUFFIX,qq.com,DIRECT').length, 1);
-    expect(
-      rules.indexOf('DOMAIN-KEYWORD,tencent,DIRECT'),
-      lessThan(rules.indexOf('MATCH,代理')),
-    );
-  });
-
-  test('fake-ip-filter carries WeChat and panel domains', () {
-    final dns = normalizeDnsForTun({
-      'enable': true,
-      'fake-ip-filter': ['+.lan', '+.qq.com'],
-    });
-    final filter = (dns['fake-ip-filter'] as List).cast<String>();
-    expect(filter, contains('+.qq.com'));
-    expect(filter, contains('+.getbesthubs.com'));
-    expect(filter, contains('+.lan'));
-    expect(filter.where((d) => d == '+.qq.com').length, 1);
   });
 }

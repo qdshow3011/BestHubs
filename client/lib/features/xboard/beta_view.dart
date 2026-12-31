@@ -177,7 +177,7 @@ class _RewardCenterViewState extends ConsumerState<RewardCenterView> {
                         '剩余 ${xboardAsInt(d['remaining_days'])}天'
                         ' / ${d['remaining_gb']}GB',
                       ),
-                      style: const TextStyle(fontSize: 17),
+                      style: AppTextStyle.body.of(context),
                     ),
                     subtitle: Text(
                       localizeZh(

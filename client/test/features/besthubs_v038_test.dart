@@ -7,12 +7,18 @@ void main() {
     XboardPaymentMethod(id: 1, name: '支付宝', payType: 'alipay', mode: 'web'),
     XboardPaymentMethod(id: 2, name: '微信扫码支付', payType: 'wxpay', mode: 'qr'),
     XboardPaymentMethod(id: 3, name: '微信APP支付', payType: 'wxapp', mode: 'app'),
+    XboardPaymentMethod(
+      id: 4,
+      name: '支付宝APP支付',
+      payType: 'aliapp',
+      mode: 'app',
+    ),
   ];
 
-  test('phone shows WeChat APP and Alipay web, desktop website and scan', () {
+  test('phone shows WeChat APP and Alipay APP, desktop website and scan', () {
     expect(visiblePaymentMethods(methods, isPhone: true).map((m) => m.id), [
-      1,
       3,
+      4,
     ]);
     expect(visiblePaymentMethods(methods, isPhone: false).map((m) => m.id), [
       1,
