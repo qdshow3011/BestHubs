@@ -64,7 +64,7 @@ void main() {
 
   test('alipay resultStatus mapping keeps polling truth', () {
     expect(alipayResultMessage('9000'), isNull);
-    expect(alipayResultMessage(8000), isNull);
+    expect(alipayResultMessage(8000), contains('查单'));
     expect(alipayResultMessage('6001'), contains('已取消'));
     expect(alipayResultMessage('4000'), contains('改用微信支付'));
     expect(alipayAppIdOf(orderStr), '2021000000000000');

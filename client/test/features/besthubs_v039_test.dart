@@ -39,11 +39,11 @@ void main() {
   test('failed scene verdict expires fast, pass stands longer', () {
     final failed = SceneNodeVerdict(
       availability: SceneAvailability.unavailable,
-      checkedAt: DateTime.now().subtract(const Duration(minutes: 6)),
+      checkedAt: DateTime.now().subtract(const Duration(minutes: 31)),
     );
     final passed = SceneNodeVerdict(
       availability: SceneAvailability.available,
-      checkedAt: DateTime.now().subtract(const Duration(minutes: 6)),
+      checkedAt: DateTime.now().subtract(const Duration(minutes: 31)),
     );
     expect(failed.fresh, isFalse);
     expect(passed.fresh, isTrue);
