@@ -6,7 +6,6 @@ import 'package:shtong/features/quick_connect/scenario.dart';
 import 'package:shtong/features/quick_connect/scene_pick.dart';
 import 'package:shtong/features/quick_connect/scene_verify.dart';
 import 'package:shtong/features/quick_connect/state.dart';
-import 'package:shtong/features/xboard/beta_view.dart';
 import 'package:shtong/features/xboard/state.dart';
 import 'package:shtong/features/xboard/nodes_view.dart';
 import 'package:shtong/features/xboard/view.dart';
@@ -220,15 +219,6 @@ class _ScenePickCardState extends ConsumerState<ScenePickCard> {
                 pick: pick,
                 nodeName: nodeName,
                 verifiedAt: verifiedAt,
-              ),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: TextButton(
-                  onPressed: () => unawaited(
-                    BaseNavigator.push(context, const BetaFeedbackView()),
-                  ),
-                  child: Text(localizeZh('报告问题（内测奖励）')),
-                ),
               ),
               if (memory?.manual == true)
                 Row(

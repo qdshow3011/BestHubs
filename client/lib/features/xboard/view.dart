@@ -112,7 +112,7 @@ class _XboardAccountView extends ConsumerWidget {
             ],
             if (userInfo != null && userInfo.commissionBalance > 0)
               DecorationListItem(
-                title: Text(appLocalizations.xboardCommissionBalance),
+                title: Text(localizeZh('存量赠送余额（兑现中）')),
                 trailing: Text(formatCents(userInfo.commissionBalance)),
               ),
             if (subscribe?.deviceLimit != null)

@@ -11,6 +11,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'alipay_webview.dart';
 import 'models.dart';
 import 'wechat_pay.dart';
 import 'state.dart';
@@ -58,6 +59,14 @@ String wxAppPayStatusPromptText(int? status, {required bool timedOut}) {
   return '等待支付…请在微信完成支付，返回后本页自动确认到账。';
 }
 
+/// Same four states for Alipay web payment in the app WebView.
+String alipayPayStatusPromptText(int? status, {required bool timedOut}) {
+  if (status == 1 || status == 2 || timedOut) {
+    return payStatusPromptText(status, timedOut: timedOut);
+  }
+  return '等待支付…请在支付宝收银台完成支付，返回后本页自动确认到账。';
+}
+
 /// Platform tag the server filters payment methods by.
 String get paymentPlatformTag => system.isIOS
     ? 'ios'
@@ -80,6 +89,7 @@ class XboardPaymentResultSection extends StatelessWidget {
     this.timedOut = false,
     this.onCheck,
     this.onRecheck,
+    this.onReopenAlipay,
   });
 
   final XboardCheckoutResult checkout;
@@ -87,6 +97,7 @@ class XboardPaymentResultSection extends StatelessWidget {
   final bool timedOut;
   final VoidCallback? onCheck;
   final VoidCallback? onRecheck;
+  final VoidCallback? onReopenAlipay;
 
   @override
   Widget build(BuildContext context) {
@@ -119,6 +130,11 @@ class XboardPaymentResultSection extends StatelessWidget {
                       effectiveStatus,
                       timedOut: timedOut,
                     )
+                  : checkout.isAlipayWebView
+                  ? alipayPayStatusPromptText(
+                      effectiveStatus,
+                      timedOut: timedOut,
+                    )
                   : payStatusPromptText(effectiveStatus, timedOut: timedOut),
             ),
           ),
@@ -129,7 +145,14 @@ class XboardPaymentResultSection extends StatelessWidget {
             title: Text(localizeZh('继续确认')),
             onPressed: onRecheck,
           ),
-        if (paymentUrl != null)
+        if (checkout.isAlipayWebView && onReopenAlipay != null)
+          DecorationListItem(
+            leading: const GlyphIcon(AppGlyphs.openExternal),
+            title: Text(localizeZh('打开支付宝收银台')),
+            subtitle: Text(localizeZh('在 App 内直接打开，支付后自动返回本页刷新')),
+            onPressed: onReopenAlipay,
+          ),
+        if (paymentUrl != null && !checkout.isAlipayWebView)
           DecorationListItem(
             leading: const GlyphIcon(AppGlyphs.openExternal),
             title: Text(appLocalizations.xboardOpenPayment),
@@ -138,7 +161,7 @@ class XboardPaymentResultSection extends StatelessWidget {
               unawaited(openPaymentLink(paymentUrl));
             },
           ),
-        if (paymentUrl != null)
+        if (paymentUrl != null && !checkout.isAlipayWebView)
           DecorationListItem(
             leading: const GlyphIcon(AppGlyphs.copy),
             title: Text(appLocalizations.xboardCopyPaymentLink),
@@ -291,8 +314,13 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView>
         return;
       }
       _startPolling();
-      // Type 2 launches WeChat; type 1 jumps out to the payment
-      // page; type 0 stays here showing the QR code.
+      // Type 3 (and type 1 webview) opens the Alipay cashier in
+      // the app WebView on phones; type 2 launches WeChat; other
+      // type 1 jumps out; type 0 stays here showing the QR code.
+      if (result.isAlipayWebView && isPhonePlatform) {
+        await _openAlipayCashier(result);
+        return;
+      }
       final wxParams = result.wxAppParams;
       if (wxParams != null) {
         final error = await launchWeChatAppPay(wxParams);
@@ -309,6 +337,32 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView>
         await openPaymentLink(url);
       }
     });
+  }
+
+  /// Alipay cashier inside the app: form payload submitted by
+  /// the WebView, return marker closes it, then the order is
+  /// checked at once and polling refreshes the four states.
+  Future<void> _openAlipayCashier(XboardCheckoutResult result) async {
+    final form = result.alipayForm;
+    if (form == null && result.paymentUrl == null) {
+      await dialogs.showAlert(
+        title: context.appLocalizations.tip,
+        message: TextSpan(text: localizeZh('支付发起失败，请稍后重试')),
+      );
+      return;
+    }
+    await BaseNavigator.push(
+      context,
+      AlipayWebViewPage(
+        formAction: form?.action,
+        formFields: form?.fields ?? const {},
+        payUrl: form == null ? result.paymentUrl : null,
+        returnMarker: result.returnMarker,
+      ),
+    );
+    if (!mounted) return;
+    await _check(silent: true);
+    if (_status != 1 && _status != 2) _startPolling();
   }
 
   /// Same rhythm as the personal centre: check every 3 seconds for
@@ -517,7 +571,22 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView>
                   ))
                     DecorationListItem(
                       leading: const GlyphIcon(AppGlyphs.exchanges),
-                      title: Text(method.name),
+                      title: Text(
+                        localizeZh(
+                          paymentMethodLabel(method, isPhone: isPhonePlatform),
+                        ),
+                      ),
+                      subtitle: Text(
+                        localizeZh(
+                          method.isWeChatApp
+                              ? '跳转微信完成支付，返回后自动确认到账'
+                              : method.isAlipay && isPhonePlatform
+                              ? '在 App 内直接打开支付宝收银台，支付后自动返回刷新'
+                              : method.isWeChatScan
+                              ? '扫码完成支付，本页自动确认到账'
+                              : '打开支付页面完成支付',
+                        ),
+                      ),
                       trailing: amount > 0 ? Text(formatCents(amount)) : null,
                       onPressed: _busy ? null : () => _rechargeWith(method),
                     ),
@@ -551,6 +620,9 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView>
                 timedOut: _timedOut,
                 onCheck: _busy ? null : () => unawaited(_check()),
                 onRecheck: _busy ? null : _startPolling,
+                onReopenAlipay: _busy
+                    ? null
+                    : () => unawaited(_openAlipayCashier(checkout)),
               ),
               generateSection(
                 items: [

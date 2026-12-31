@@ -4435,8 +4435,6 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get xboardBalance => 'Balance';
 
-  @override
-  String get xboardCommissionBalance => 'Solde cadeau';
 
   @override
   String get xboardRecharge => 'Recharge';
@@ -4651,11 +4649,7 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get xboardInviteInvited => 'Invited';
 
-  @override
-  String get xboardInviteCommission => 'Total des cadeaux';
 
-  @override
-  String get xboardInviteRate => 'Taux de cadeau d\'invitation';
 
   @override
   String get xboardInviteCopy => 'Copy code';

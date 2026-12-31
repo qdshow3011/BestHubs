@@ -36,6 +36,24 @@ def main():
     asc=ASC(make_jwt(kp,os.environ["ASC_KEY_ID"],os.environ["ASC_ISSUER_ID"]))
     _,apps=asc.call("GET",f"/v1/apps?filter[bundleId]={BUNDLE}")
     app=apps["data"][0]; app_id=app["id"]; print("app",app_id,app["attributes"]["name"])
+    # Store maximum across every version train, before any upload.
+    q=urllib.parse.urlencode({"filter[app]":app_id,"limit":200,
+        "sort":"-uploadedDate","include":"preReleaseVersion",
+        "fields[builds]":"version,processingState,expired,uploadedDate,preReleaseVersion",
+        "fields[preReleaseVersions]":"version"})
+    _,allb=asc.call("GET",f"/v1/builds?{q}")
+    trains={i["id"]:i["attributes"].get("version") for i in allb.get("included",[])}
+    rows=[]
+    for b in allb.get("data",[]):
+        rel=(b.get("relationships",{}).get("preReleaseVersion",{})
+             .get("data") or {})
+        rows.append((trains.get(rel.get("id")),b["attributes"].get("version"),
+                     b["attributes"].get("processingState"),
+                     b["attributes"].get("expired")))
+    for row in rows: print("store build",row)
+    numeric=[int(r[1]) for r in rows if str(r[1]).isdigit()]
+    print("STORE_MAX_BUILD",max(numeric) if numeric else None,
+          "trains",sorted({r[0] for r in rows if r[0]}))
     build=None
     for i in range(60):
         q=urllib.parse.urlencode({"filter[app]":app_id,"filter[version]":BUILD,"limit":1})
@@ -77,5 +95,14 @@ def main():
     _,gb=asc.call("GET",f"/v1/betaGroups/{gid}/builds?limit=10")
     print("group builds",[(b["attributes"].get("version"),b["attributes"].get("processingState")) for b in gb.get("data",[])])
     _,gt=asc.call("GET",f"/v1/betaGroups/{gid}/betaTesters?limit=10")
-    print("group testers",[t["attributes"].get("email") for t in gt.get("data",[])])
+    print("group testers",[(t["attributes"].get("email"),
+          t["attributes"].get("state")) for t in gt.get("data",[])])
+    # Read-only: every group and its builds, external untouched.
+    _,groups=asc.call("GET",f"/v1/apps/{app_id}/betaGroups?limit=50")
+    for g in groups.get("data",[]):
+        _,gb=asc.call("GET",f"/v1/betaGroups/{g['id']}/builds?limit=10")
+        print("group readback",g["attributes"].get("name"),
+              "internal",g["attributes"].get("isInternalGroup"),
+              "builds",[b["attributes"].get("version")
+                         for b in gb.get("data",[])])
 if __name__=="__main__": main()

@@ -9,8 +9,11 @@ void main() {
     XboardPaymentMethod(id: 3, name: '微信APP支付', payType: 'wxapp', mode: 'app'),
   ];
 
-  test('phone shows only WeChat APP, desktop only website and scan', () {
-    expect(visiblePaymentMethods(methods, isPhone: true).map((m) => m.id), [3]);
+  test('phone shows WeChat APP and Alipay web, desktop website and scan', () {
+    expect(visiblePaymentMethods(methods, isPhone: true).map((m) => m.id), [
+      1,
+      3,
+    ]);
     expect(visiblePaymentMethods(methods, isPhone: false).map((m) => m.id), [
       1,
       2,

@@ -870,11 +870,17 @@ class XboardPaymentMethod {
   final List<String> platforms;
 
   bool get isWeChatApp => payType == 'wxapp' || mode == 'app';
+
+  bool get isAlipay => payType == 'alipay';
+
+  bool get isWeChatScan => payType == 'wxpay' || mode == 'qr';
 }
 
-/// Payment methods a platform may show: phones only WeChat APP,
-/// desktop/web only website + scan. Older panels send no pay_type;
-/// then phones keep the list as sent rather than hiding everything.
+/// Payment methods a platform may show (v0.2.40): phones show
+/// WeChat APP pay plus Alipay web pay (in-app WebView straight to
+/// the cashier), never WeChat scan; desktop/web keep Alipay
+/// website plus WeChat scan. Older panels send no pay_type; then
+/// the list stays as sent rather than hiding everything.
 List<XboardPaymentMethod> visiblePaymentMethods(
   List<XboardPaymentMethod> methods, {
   required bool isPhone,
@@ -884,8 +890,18 @@ List<XboardPaymentMethod> visiblePaymentMethods(
   }
   return [
     for (final method in methods)
-      if (method.isWeChatApp == isPhone) method,
+      if (isPhone ? method.isWeChatApp || method.isAlipay : !method.isWeChatApp)
+        method,
   ];
+}
+
+/// Display label by channel code, never the raw server row name,
+/// so no gateway brand or scan wording reaches the phone page.
+String paymentMethodLabel(XboardPaymentMethod method, {required bool isPhone}) {
+  if (method.isWeChatApp) return '微信APP支付';
+  if (method.isAlipay) return isPhone ? '支付宝网页支付' : '支付宝';
+  if (method.isWeChatScan) return '微信扫码支付';
+  return method.name;
 }
 
 /// Payment-methods answer in both shapes the panel has sent: the
@@ -1000,6 +1016,10 @@ class XboardCheckoutResult {
     required this.type,
     this.data,
     this.tradeNo = '',
+    this.payType = '',
+    this.mode = '',
+    this.returnMarker = '',
+    this.returnUrl = '',
   });
 
   factory XboardCheckoutResult.fromJson(Map<String, Object?> json) {
@@ -1009,14 +1029,48 @@ class XboardCheckoutResult {
       tradeNo: xboardAsString(
         json['trade_no'] ?? xboardAsMap(json['data'])?['trade_no'],
       ),
+      payType: xboardAsString(json['pay_type']),
+      mode: xboardAsString(json['mode']),
+      returnMarker: xboardAsString(json['return_marker']),
+      returnUrl: xboardAsString(json['return_url']),
     );
   }
 
-  /// -1 paid, 0 QR code, 1 payment URL, 2 WeChat APP launch params.
+  /// -1 paid, 0 QR code, 1 payment URL, 2 WeChat APP launch
+  /// params, 3 Alipay form payload for the in-app WebView.
   /// Balance too low for method 0 also answers 2 with a shortfall map.
   final int type;
   final Object? data;
   final String tradeNo;
+  final String payType;
+  final String mode;
+
+  /// URL fragment the cashier returns to; the WebView watches for
+  /// it, closes, and the recharge page checks the order at once.
+  final String returnMarker;
+  final String returnUrl;
+
+  bool get isAlipayWebView => type == 3 || (type == 1 && mode == 'webview');
+
+  /// Alipay cashier form (type 3): HTTPS action plus signed
+  /// fields, submitted by the WebView so no intermediate page
+  /// shows. Null when the payload is incomplete or not HTTPS.
+  ({String action, Map<String, String> fields})? get alipayForm {
+    if (type != 3) return null;
+    final data = xboardAsMap(this.data);
+    if (data == null) return null;
+    final action = xboardAsString(data['action']);
+    if (!action.startsWith('https://')) return null;
+    final rawFields = xboardAsMap(data['fields']);
+    if (rawFields == null || rawFields.isEmpty) return null;
+    final fields = <String, String>{};
+    for (final entry in rawFields.entries) {
+      final value = entry.value;
+      if (value == null) return null;
+      fields[entry.key] = value.toString();
+    }
+    return (action: action, fields: fields);
+  }
 
   bool get isPaid => type == -1;
 

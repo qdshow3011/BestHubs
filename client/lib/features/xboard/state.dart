@@ -414,7 +414,7 @@ class Xboard extends _$Xboard {
     while (ref.read(isStartProvider) ||
         ref.read(coreStatusProvider) != CoreStatus.disconnected) {
       if (DateTime.now().isAfter(deadline)) {
-        throw XboardException(localizeZh('VPN 断开失败，已取消退出登录，请先手动断开连接后重试'));
+        throw XboardException(localizeZh('VPN 断开失败，已取消退出登录，请先手动断开后重试'));
       }
       await Future<void>.delayed(const Duration(milliseconds: 200));
     }
@@ -440,14 +440,41 @@ class Xboard extends _$Xboard {
     state = XboardState(baseUrl: state.baseUrl, initialized: true);
   }
 
-  Future<Map<String, Object?>> betaOverview() =>
-      _guarded(() => _api().betaOverview());
+  Future<Map<String, Object?>> rewardOverview() =>
+      _guarded(() => _api().rewardOverview());
 
-  Future<List<Map<String, Object?>>> betaReports() =>
-      _guarded(() => _api().betaReports());
+  Future<Map<String, Object?>> rewardActivateDays(int? days) =>
+      _guarded(() => _api().rewardActivateDays(days));
 
-  Future<Map<String, Object?>> betaSubmitReport(Map<String, Object?> body) =>
-      _guarded(() => _api().betaSubmitReport(body));
+  Future<Map<String, Object?>> rewardFirstConnect() =>
+      _guarded(() => _api().rewardFirstConnect());
+
+  Future<Map<String, Object?>> subscriptionOverview() =>
+      _guarded(() => _api().subscriptionOverview());
+
+  Future<Map<String, Object?>> subscriptionOpen(
+    String planCode, {
+    required bool confirmed,
+  }) => _guarded(() => _api().subscriptionOpen(planCode, confirmed: confirmed));
+
+  Future<Map<String, Object?>> subscriptionCancel() =>
+      _guarded(() => _api().subscriptionCancel());
+
+  Future<Map<String, Object?>> subscriptionResume() =>
+      _guarded(() => _api().subscriptionResume());
+
+  Future<Map<String, Object?>> subscriptionChangePlan(String planCode) =>
+      _guarded(() => _api().subscriptionChangePlan(planCode));
+
+  Future<Map<String, Object?>> subscriptionAutoRenew(bool enabled) =>
+      _guarded(() => _api().subscriptionAutoRenew(enabled));
+
+  Future<Map<String, Object?>> subscriptionOverage({
+    int? capCents,
+    bool stop = false,
+  }) => _guarded(
+    () => _api().subscriptionOverage(capCents: capCents, stop: stop),
+  );
 
   Future<void> refreshUserInfo() async {
     final info = await _guarded(() => _api().userInfo());

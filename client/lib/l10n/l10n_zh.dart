@@ -4133,8 +4133,6 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get xboardBalance => '余额';
 
-  @override
-  String get xboardCommissionBalance => '赠送余额';
 
   @override
   String get xboardRecharge => '充值';
@@ -4344,11 +4342,7 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get xboardInviteInvited => '已邀请';
 
-  @override
-  String get xboardInviteCommission => '累计赠送账户余额';
 
-  @override
-  String get xboardInviteRate => '邀请赠送比例';
 
   @override
   String get xboardInviteCopy => '复制邀请码';
@@ -4593,7 +4587,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get diagnosticNextImport => '下一步：导入或更新订阅。';
 
   @override
-  String get diagnosticNextStart => '下一步：先启动连接，再重新诊断。';
+  String get diagnosticNextStart => '下一步：先打开连接开关，再重新诊断。';
 
   @override
   String get diagnosticNextDelayTest => '下一步：测速，或换一个节点。';
@@ -10330,8 +10324,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String get xboardBalance => '餘額';
 
-  @override
-  String get xboardCommissionBalance => '贈送餘額';
 
   @override
   String get xboardRecharge => '增值';
@@ -10541,11 +10533,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String get xboardInviteInvited => '已邀請';
 
-  @override
-  String get xboardInviteCommission => '累計贈送帳戶餘額';
 
-  @override
-  String get xboardInviteRate => '邀請贈送比例';
 
   @override
   String get xboardInviteCopy => '複製邀請碼';
@@ -10790,7 +10778,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get diagnosticNextImport => '下一步：匯入或更新訂閱。';
 
   @override
-  String get diagnosticNextStart => '下一步：先啟動連接，再重新診斷。';
+  String get diagnosticNextStart => '下一步：先打開連接開關，再重新診斷。';
 
   @override
   String get diagnosticNextDelayTest => '下一步：測速，或換一個節點。';

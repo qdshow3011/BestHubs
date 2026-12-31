@@ -11,7 +11,6 @@ import 'package:shtong/features/quick_connect/scene_availability.dart';
 import 'package:shtong/features/quick_connect/scene_pick.dart';
 import 'package:shtong/features/quick_connect/state.dart';
 import 'package:shtong/features/xboard/balance_view.dart';
-import 'package:shtong/features/xboard/beta_view.dart';
 import 'package:shtong/features/xboard/models.dart';
 import 'package:shtong/features/xboard/state.dart';
 import 'package:shtong/models/models.dart';
@@ -80,8 +79,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
   var _testGeneration = 0;
   String? _testStep;
   var _testResults = <({String text, bool ok})>[];
-  int? _betaStreak;
-  var _betaHintDismissed = false;
+  var _firstConnectReported = false;
 
   @override
   void initState() {
@@ -102,6 +100,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
               .read(sceneAvailabilityProvider.notifier)
               .sweep(ref.read(overseasScenarioProvider).canonical),
         );
+        _reportFirstConnect();
       }
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -111,17 +110,20 @@ class _HomeViewState extends ConsumerState<HomeView> {
             .read(sceneAvailabilityProvider.notifier)
             .sweep(ref.read(overseasScenarioProvider).canonical),
       );
-      unawaited(_loadBetaStreak());
     });
   }
 
-  Future<void> _loadBetaStreak() async {
-    try {
-      final overview = await ref.read(xboardProvider.notifier).betaOverview();
-      if (!mounted) return;
-      final streak = overview['streak'];
-      if (streak is num) setState(() => _betaStreak = streak.toInt());
-    } catch (_) {}
+  /// First successful connection in this session reports once;
+  /// the server grants the invite-register segment idempotently.
+  void _reportFirstConnect() {
+    if (_firstConnectReported) return;
+    _firstConnectReported = true;
+    unawaited(
+      ref
+          .read(xboardProvider.notifier)
+          .rewardFirstConnect()
+          .catchError((Object _) => <String, Object?>{}),
+    );
   }
 
   @override
@@ -523,32 +525,6 @@ class _HomeViewState extends ConsumerState<HomeView> {
                         onChanged: _setRunning,
                       ),
                       DecorationListItem(
-                        leading: GlyphIcon(
-                          connection == HomeConnectionState.disconnected
-                              ? AppGlyphs.vpn
-                              : AppGlyphs.close,
-                        ),
-                        title: Text(
-                          localizeZh(
-                            connection == HomeConnectionState.disconnected
-                                ? '启动连接'
-                                : connection == HomeConnectionState.connecting
-                                ? '连接中，点击断开连接'
-                                : '断开连接',
-                          ),
-                        ),
-                        subtitle: Text(
-                          localizeZh(
-                            connection == HomeConnectionState.disconnected
-                                ? '点按后按当前场景与节点真实启动 VPN'
-                                : '点按后真实停止 VPN，状态以系统隧道为准',
-                          ),
-                        ),
-                        onPressed: () => _setRunning(
-                          connection == HomeConnectionState.disconnected,
-                        ),
-                      ),
-                      DecorationListItem(
                         leading: const GlyphIcon(AppGlyphs.rules),
                         title: Text(l10n.homeRoutingRule),
                         subtitle: Text(
@@ -582,7 +558,9 @@ class _HomeViewState extends ConsumerState<HomeView> {
                         subtitle: Text(
                           _testing
                               ? homeConnectivityParagraph(
-                                  ['${l10n.homeConnectivityTesting}：$_testStep'],
+                                  [
+                                    '${l10n.homeConnectivityTesting}：$_testStep',
+                                  ],
                                   chinese:
                                       Localizations.localeOf(
                                         context,
@@ -645,25 +623,6 @@ class _HomeViewState extends ConsumerState<HomeView> {
               ),
               if (accountStrip != null)
                 HomeFocusBlock(order: 2, child: accountStrip),
-              if (_betaStreak != null && !_betaHintDismissed)
-                generateSection(
-                  items: [
-                    DecorationListItem(
-                      leading: const GlyphIcon(AppGlyphs.addCircle),
-                      title: Text(
-                        localizeZh('内测奖励：连续使用第 $_betaStreak 天，满 7 天得 +7天+10GB'),
-                      ),
-                      subtitle: Text(localizeZh('点按查看内测奖励与进度')),
-                      trailing: GestureDetector(
-                        onTap: () => setState(() => _betaHintDismissed = true),
-                        child: const GlyphIcon(AppGlyphs.close),
-                      ),
-                      onPressed: () => unawaited(
-                        BaseNavigator.push(context, const BetaRewardsView()),
-                      ),
-                    ),
-                  ],
-                ),
               HomeFocusBlock(
                 order: 3,
                 child: _nodeSection(context, selection?.node),

@@ -4258,8 +4258,6 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get xboardBalance => 'Balance';
 
-  @override
-  String get xboardCommissionBalance => '선물 잔액';
 
   @override
   String get xboardRecharge => 'Recharge';
@@ -4472,11 +4470,7 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get xboardInviteInvited => 'Invited';
 
-  @override
-  String get xboardInviteCommission => '누적 선물 잔액';
 
-  @override
-  String get xboardInviteRate => '초대 선물 비율';
 
   @override
   String get xboardInviteCopy => 'Copy code';

@@ -108,15 +108,15 @@ class _MineViewState extends ConsumerState<MineView> {
               ),
               ListItem.open(
                 leading: const GlyphIcon(AppGlyphs.addCircle),
-                title: Text(localizeZh('内测奖励')),
+                title: Text(localizeZh('奖励中心')),
                 subtitle: Text(localizeZh('赠送天数与流量、连续进度、邀请与账本')),
-                widget: const BetaRewardsView(),
+                widget: const RewardCenterView(),
               ),
               ListItem.open(
-                leading: const GlyphIcon(AppGlyphs.send),
-                title: Text(localizeZh('内测反馈')),
-                subtitle: Text(localizeZh('有效问题 +7天+10GB，Bug +3天+5GB')),
-                widget: const BetaFeedbackView(),
+                leading: const GlyphIcon(AppGlyphs.exchanges),
+                title: Text(localizeZh('订阅')),
+                subtitle: Text(localizeZh('年订阅按月扣费，待生效明示')),
+                widget: const SubscriptionView(),
               ),
               ListItem.open(
                 leading: const GlyphIcon(AppGlyphs.info),

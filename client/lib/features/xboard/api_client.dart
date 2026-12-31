@@ -843,15 +843,52 @@ class XboardApiClient {
     });
   }
 
-  /// 内测奖励（2026-12-30 定稿）：概览/报告列表/提交报告。
-  Future<Map<String, Object?>> betaOverview() =>
-      _get('/api/v1/user/beta/overview');
+  /// 奖励中心（v0.2.40 统一账本）：赠送天数+流量两资产，
+  /// 与个人中心同源；beta 日期为 null（长期内测无起止）。
+  Future<Map<String, Object?>> rewardOverview() =>
+      _get('/api/v1/user/reward/overview');
 
-  Future<List<Map<String, Object?>>> betaReports() =>
-      _getList('/api/v1/user/beta/reports');
+  Future<Map<String, Object?>> rewardActivateDays(int? days) => _post(
+    '/api/v1/user/reward/activate-days',
+    {if (days != null) 'days': days},
+  );
 
-  Future<Map<String, Object?>> betaSubmitReport(Map<String, Object?> body) =>
-      _post('/api/v1/user/beta/reports', body);
+  /// First successful connection report; triggers the invite
+  /// register segment once, server-side idempotent.
+  Future<Map<String, Object?>> rewardFirstConnect() =>
+      _post('/api/v1/user/reward/first-connect', const {});
+
+  /// 年订阅按月扣费（总开关关时 entry_open=false 明示待生效）。
+  Future<Map<String, Object?>> subscriptionOverview() =>
+      _get('/api/v1/user/subscription/overview');
+
+  Future<Map<String, Object?>> subscriptionOpen(
+    String planCode, {
+    required bool confirmed,
+  }) => _post('/api/v1/user/subscription/open', {
+    'plan_code': planCode,
+    'confirmed': confirmed,
+  });
+
+  Future<Map<String, Object?>> subscriptionCancel() =>
+      _post('/api/v1/user/subscription/cancel', const {});
+
+  Future<Map<String, Object?>> subscriptionResume() =>
+      _post('/api/v1/user/subscription/resume', const {});
+
+  Future<Map<String, Object?>> subscriptionChangePlan(String planCode) =>
+      _post('/api/v1/user/subscription/change-plan', {'plan_code': planCode});
+
+  Future<Map<String, Object?>> subscriptionAutoRenew(bool enabled) =>
+      _post('/api/v1/user/subscription/auto-renew', {'enabled': enabled});
+
+  Future<Map<String, Object?>> subscriptionOverage({
+    int? capCents,
+    bool stop = false,
+  }) => _post('/api/v1/user/subscription/overage', {
+    'cap_cents': capCents,
+    'stop': stop,
+  });
 
   Future<XboardInviteInfo> inviteFetch() async {
     return XboardInviteInfo.fromJson(await _get('/api/v1/user/invite/fetch'));

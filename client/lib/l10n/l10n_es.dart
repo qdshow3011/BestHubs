@@ -4432,8 +4432,6 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get xboardBalance => 'Balance';
 
-  @override
-  String get xboardCommissionBalance => 'Saldo de regalo';
 
   @override
   String get xboardRecharge => 'Recharge';
@@ -4648,11 +4646,7 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get xboardInviteInvited => 'Invited';
 
-  @override
-  String get xboardInviteCommission => 'Regalo total acumulado';
 
-  @override
-  String get xboardInviteRate => 'Tasa de regalo por invitación';
 
   @override
   String get xboardInviteCopy => 'Copy code';

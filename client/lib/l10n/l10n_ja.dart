@@ -4181,8 +4181,6 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get xboardBalance => 'Balance';
 
-  @override
-  String get xboardCommissionBalance => 'プレゼント残高';
 
   @override
   String get xboardRecharge => 'Recharge';
@@ -4396,11 +4394,7 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get xboardInviteInvited => 'Invited';
 
-  @override
-  String get xboardInviteCommission => '累計プレゼント残高';
 
-  @override
-  String get xboardInviteRate => '招待プレゼント率';
 
   @override
   String get xboardInviteCopy => 'Copy code';

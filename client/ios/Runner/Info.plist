@@ -35,6 +35,8 @@
 		<string>wechat</string>
 		<string>weixinULAPI</string>
 		<string>weixinURLParamsAPI</string>
+		<string>alipays</string>
+		<string>alipay</string>
 	</array>
 	<key>CFBundleURLTypes</key>
 	<array>

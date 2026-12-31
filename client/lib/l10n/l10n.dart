@@ -7711,11 +7711,6 @@ abstract class AppLocalizations {
   /// **'Balance'**
   String get xboardBalance;
 
-  /// No description provided for @xboardCommissionBalance.
-  ///
-  /// In en, this message translates to:
-  /// **'Gift balance'**
-  String get xboardCommissionBalance;
 
   /// No description provided for @xboardRecharge.
   ///
@@ -8131,17 +8126,7 @@ abstract class AppLocalizations {
   /// **'Invited'**
   String get xboardInviteInvited;
 
-  /// No description provided for @xboardInviteCommission.
-  ///
-  /// In en, this message translates to:
-  /// **'Total gift balance'**
-  String get xboardInviteCommission;
 
-  /// No description provided for @xboardInviteRate.
-  ///
-  /// In en, this message translates to:
-  /// **'Invite gift rate'**
-  String get xboardInviteRate;
 
   /// No description provided for @xboardInviteCopy.
   ///

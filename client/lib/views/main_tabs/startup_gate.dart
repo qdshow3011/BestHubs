@@ -254,7 +254,7 @@ class _StartupFunctionPageState extends ConsumerState<_StartupFunctionPage> {
           generateSection(
             title: l10n.homeScenePick,
             footer: localizeZh(
-              '点场景即启动连接并按场景自动优选节点，启动页不显示节点；进入首页后只显示支持当前场景的节点，按延迟从短到长排列。',
+              '点场景即连接并按场景自动优选节点，启动页不显示节点；进入首页后只显示支持当前场景的节点，按延迟从短到长排列。',
             ),
             items: [
               for (final item in sceneChoices)

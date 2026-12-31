@@ -3,7 +3,6 @@ import 'package:shtong/features/quick_connect/logic.dart';
 import 'package:shtong/features/quick_connect/scenario.dart';
 import 'package:shtong/features/quick_connect/scene_availability.dart';
 import 'package:shtong/features/quick_connect/scene_verify.dart';
-import 'package:shtong/features/xboard/beta_view.dart';
 
 void main() {
   test('CN-flag Taiwan/Hong Kong nodes are not mainland exits', () {
@@ -62,11 +61,5 @@ void main() {
       const SceneAvailabilityState(),
     );
     expect(visible.length, 3);
-  });
-
-  test('beta labels', () {
-    expect(betaReportStatusLabel('pending'), '待审');
-    expect(betaReportStatusLabel('approved_half'), '减半通过');
-    expect(betaReportTypeLabel('problem'), '有效问题');
   });
 }
