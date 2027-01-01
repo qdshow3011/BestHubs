@@ -1188,11 +1188,16 @@ class XboardCheckoutResult {
         return '';
       }(),
     };
-    if (raw.isEmpty || raw.contains('://')) return null;
-    final lower = raw.toLowerCase();
-    if (lower.contains('kepay') || lower.contains('open-hubs.com')) {
+    // A bare payment URL is never an orderStr, but a real signed
+    // orderStr legitimately carries notify_url pointing at the
+    // gateway domain (pay.open-hubs.com) — rejecting on the domain
+    // or '://' anywhere killed every real order (2027-01-01).
+    if (raw.isEmpty ||
+        raw.startsWith('http://') ||
+        raw.startsWith('https://')) {
       return null;
     }
+    final lower = raw.toLowerCase();
     final hasMarkers =
         lower.contains('app_id=') &&
         (lower.contains('biz_content=') || lower.contains('sign='));

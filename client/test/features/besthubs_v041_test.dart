@@ -38,6 +38,22 @@ void main() {
       }).aliOrderStr,
       orderStr,
     );
+    // Real orderStr carries notify_url on the gateway domain;
+    // that must not be rejected (2027-01-01 device failure).
+    const realOrderStr =
+        'app_id=2021007133693060&biz_content=%7B%22out_trade_no%22%3A%22T1%22%7D'
+        '&charset=utf-8&method=alipay.trade.app.pay'
+        '&notify_url=https%3A%2F%2Fpay.open-hubs.com%2Fnotify'
+        '&sign_type=RSA2&timestamp=2027-01-01+22%3A29%3A39&version=1.0&sign=ABC';
+    expect(
+      XboardCheckoutResult.fromJson({
+        'type': 2,
+        'pay_type': 'aliapp',
+        'mode': 'app',
+        'data': {'order_str': realOrderStr, 'order_string': realOrderStr},
+      }).aliOrderStr,
+      realOrderStr,
+    );
     // Website pay / gateway URLs never launch the SDK.
     expect(
       XboardCheckoutResult.fromJson({
