@@ -357,8 +357,7 @@ class Xboard extends _$Xboard {
       unawaited(
         syncSelectedNodesAfterLogin().then<void>(
           (_) => state = state.copyWith(loginPhase: 'done'),
-          onError: (Object _) =>
-              state = state.copyWith(loginPhase: 'done'),
+          onError: (Object _) => state = state.copyWith(loginPhase: 'done'),
         ),
       );
     } catch (_) {
@@ -403,10 +402,9 @@ class Xboard extends _$Xboard {
         );
       } catch (error) {
         final code = inviteCode?.trim() ?? '';
-        final mentionsInvite = error
-            .toString()
-            .toLowerCase()
-            .contains('invite');
+        final mentionsInvite = error.toString().toLowerCase().contains(
+          'invite',
+        );
         if (code.isEmpty || !mentionsInvite) rethrow;
         inviteDropped = true;
         result = await _guarded(() => _api().register(account, password));

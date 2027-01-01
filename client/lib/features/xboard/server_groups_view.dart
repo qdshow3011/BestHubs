@@ -261,7 +261,7 @@ class _XboardServerGroupsViewState
     final authed = ref.watch(xboardProvider.select((state) => state.authed));
     final groups = _groups;
     final hasCache = groups != null && groups.isNotEmpty;
-    final canSave = !_saving && (! _loadFailed || hasCache) && _dirty;
+    final canSave = !_saving && (!_loadFailed || hasCache) && _dirty;
     final canPick = !_saving && authed && hasCache;
     return Scaffold(
       title: l10n.xboardServerGroups,

@@ -192,9 +192,9 @@ class _StartupFunctionPageState extends ConsumerState<_StartupFunctionPage> {
   Future<void> _coldStartAutoChain() async {
     await ref.read(overseasScenarioProvider.notifier).ensureLoaded();
     if (!mounted) return;
-    ref.read(overseasScenarioProvider.notifier).select(
-      OverseasScenario.general,
-    );
+    ref
+        .read(overseasScenarioProvider.notifier)
+        .select(OverseasScenario.general);
     setState(() => _autoStep = 1);
     await ref.read(autoConnectProvider.notifier).ensureLoaded();
     if (!mounted) return;
@@ -224,9 +224,7 @@ class _StartupFunctionPageState extends ConsumerState<_StartupFunctionPage> {
           .read(vpnSettingProvider.notifier)
           .update((state) => state.copyWith(enable: true));
     }
-    await ref
-        .read(scenePickProvider.notifier)
-        .apply(OverseasScenario.general);
+    await ref.read(scenePickProvider.notifier).apply(OverseasScenario.general);
     if (!mounted) return;
     final pick = ref.read(scenePickProvider);
     setState(() {
@@ -322,9 +320,7 @@ class _StartupFunctionPageState extends ConsumerState<_StartupFunctionPage> {
                         },
                   ),
                 ),
-                subtitle: Text(
-                  localizeZh('冷启动自动普通跨境→测连通→连接；手动断开后下次不自动连。'),
-                ),
+                subtitle: Text(localizeZh('冷启动自动普通跨境→测连通→连接；手动断开后下次不自动连。')),
               ),
             ],
           ),

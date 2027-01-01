@@ -29,10 +29,7 @@ void main() {
       authErrorNotice('HTTP 503 paused', isRegister: true),
       contains('注册暂时暂停'),
     );
-    expect(
-      authErrorNotice('phone_exists', isRegister: true),
-      contains('已被注册'),
-    );
+    expect(authErrorNotice('phone_exists', isRegister: true), contains('已被注册'));
   });
 
   test('api failover rewrites only panel hosts and remembers backup', () {
@@ -160,8 +157,10 @@ void main() {
       classifyGroupsFailure('socket', authed: true),
       GroupsLoadFailure.network,
     );
-    expect(groupsFailureNotice(GroupsLoadFailure.network, hasCache: true),
-        contains('显示上次数据'));
+    expect(
+      groupsFailureNotice(GroupsLoadFailure.network, hasCache: true),
+      contains('显示上次数据'),
+    );
     expect(loginPhaseText('nodes'), contains('加载节点'));
   });
 }

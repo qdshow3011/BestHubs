@@ -73,7 +73,8 @@ bool recoveryCodeEnabled(Map<String, Object?>? info, AccountKind kind) {
 }
 
 /// 公开注册被 503 暂停封住时的如实文案（待用户拍板放开）。
-const registerPausedNotice = '注册暂时暂停开放（网站维护中），已有账号可直接登录；'
+const registerPausedNotice =
+    '注册暂时暂停开放（网站维护中），已有账号可直接登录；'
     '恢复开放后即可用手机号或邮箱注册。';
 
 String authErrorNotice(Object error, {required bool isRegister}) {
@@ -248,8 +249,7 @@ enum ImportFailure { formatUnknown, validateFailed, tooLarge, readFailed }
 
 String importFailureMessage(ImportFailure kind, {String? detail}) {
   return switch (kind) {
-    ImportFailure.formatUnknown =>
-      '导入失败：文件格式无法识别（支持 yaml/yml/txt/zip 配置文件）',
+    ImportFailure.formatUnknown => '导入失败：文件格式无法识别（支持 yaml/yml/txt/zip 配置文件）',
     ImportFailure.validateFailed =>
       '导入失败：配置校验不通过${detail == null || detail.isEmpty ? '' : '（$detail）'}',
     ImportFailure.tooLarge => '导入失败：文件过大（上限 10MB）',

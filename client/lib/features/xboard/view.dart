@@ -85,7 +85,11 @@ class _XboardAccountView extends ConsumerWidget {
           items: [
             DecorationListItem(
               leading: const GlyphIcon(AppGlyphs.account),
-              title: Text(appLocalizations.xboardLoggedInAs(state.accountLabel.isEmpty ? state.email : state.accountLabel)),
+              title: Text(
+                appLocalizations.xboardLoggedInAs(
+                  state.accountLabel.isEmpty ? state.email : state.accountLabel,
+                ),
+              ),
               subtitle: Text(
                 state.billingState?.isSubscribed == true &&
                         state.accountStatus != 'banned'

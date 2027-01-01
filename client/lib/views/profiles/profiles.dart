@@ -379,8 +379,7 @@ class ProfileItem extends ConsumerWidget {
   });
 
   bool get _isAccountProfile =>
-      profile.type == ProfileType.url &&
-      isAccountSubscriptionUrl(profile.url);
+      profile.type == ProfileType.url && isAccountSubscriptionUrl(profile.url);
 
   ProfileSource get _source => _isAccountProfile
       ? ProfileSource.accountSubscription

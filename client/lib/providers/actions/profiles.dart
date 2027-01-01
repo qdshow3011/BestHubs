@@ -424,9 +424,7 @@ class ProfilesAction extends _$ProfilesAction {
     final isZip = platformFile.name.toLowerCase().endsWith('.zip');
     var previewText = 'zip 压缩包，导入时校验内部配置';
     if (!isZip) {
-      final preview = importPreviewOf(
-        utf8.decode(bytes, allowMalformed: true),
-      );
+      final preview = importPreviewOf(utf8.decode(bytes, allowMalformed: true));
       previewText =
           '节点 ${preview.nodeCount} 个'
           '${preview.groupNames.isEmpty ? '' : '，组：${preview.groupNames.join('、')}'}';
@@ -480,9 +478,7 @@ class ProfilesAction extends _$ProfilesAction {
     putProfile(profile);
     final setCurrent = await dialogs.showMessage(
       title: currentAppLocalizations.addProfile,
-      message: TextSpan(
-        text: localizeZh('导入成功：$previewText。是否设为当前配置？'),
-      ),
+      message: TextSpan(text: localizeZh('导入成功：$previewText。是否设为当前配置？')),
       confirmText: localizeZh('设为当前'),
       cancelText: localizeZh('稍后'),
     );

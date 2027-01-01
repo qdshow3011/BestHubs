@@ -317,13 +317,19 @@ class XboardApiClient {
           handler.next(options);
         },
         onResponse: (response, handler) {
-          _recordTiming(response.requestOptions, response.statusCode ?? 0,
-              response.data);
+          _recordTiming(
+            response.requestOptions,
+            response.statusCode ?? 0,
+            response.data,
+          );
           handler.next(response);
         },
         onError: (error, handler) async {
-          _recordTiming(error.requestOptions, error.response?.statusCode ?? 0,
-              error.response?.data);
+          _recordTiming(
+            error.requestOptions,
+            error.response?.statusCode ?? 0,
+            error.response?.data,
+          );
           final options = error.requestOptions;
           final connectFailure =
               error.type == DioExceptionType.connectionError ||
@@ -484,10 +490,10 @@ class XboardApiClient {
   ]) {
     return deduper.run('GET $path ${query ?? ''} ${authData ?? ''}', () {
       return _guardResponse(
-      () => _dio.getUri(
-        _uri(path, query),
-        options: Options(headers: _authHeaders),
-      ),
+        () => _dio.getUri(
+          _uri(path, query),
+          options: Options(headers: _authHeaders),
+        ),
         _envelopeData,
       );
     });
@@ -673,10 +679,7 @@ class XboardApiClient {
       final response = await _dio.getUri(
         _uri(path),
         options: Options(
-          headers: {
-            ..._authHeaders,
-            if (etag != null) 'If-None-Match': etag,
-          },
+          headers: {..._authHeaders, if (etag != null) 'If-None-Match': etag},
           validateStatus: (status) =>
               status != null &&
               (status == 304 || (status >= 200 && status < 300)),
@@ -835,10 +838,7 @@ class XboardApiClient {
       final response = await _dio.getUri(
         _uri(path),
         options: Options(
-          headers: {
-            ..._authHeaders,
-            if (etag != null) 'If-None-Match': etag,
-          },
+          headers: {..._authHeaders, if (etag != null) 'If-None-Match': etag},
           validateStatus: (status) =>
               status != null && (status == 304 || status < 500),
         ),
