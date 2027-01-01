@@ -167,9 +167,10 @@ class _XboardAccountView extends ConsumerWidget {
                   ? null
                   : () {
                       unawaited(
+                        // 方案5四: 同步失败页面明示+重试, 不弹窗不打堆栈。
                         globalState.safeRun(
                           () => notifier.syncAccount(),
-                          silence: false,
+                          silence: true,
                           title: appLocalizations.syncNow,
                         ),
                       );

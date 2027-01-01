@@ -90,14 +90,16 @@ String installedVersionName(
   builtTag: builtTag,
 ).replaceFirst(RegExp('^v'), '');
 
+/// 方案5一: 发行只走官网, 更新包与下载页都在官网 downloads 下
+/// (api2 为 APP 放行域); GitHub Release 通道已退役。
 Future<bool> openReleasePage(String tag) {
   return launchReleasePage(
-    Uri.https('github.com', '/$repository/releases/tag/$tag'),
+    Uri.https('api2.getbesthubs.com', '/downloads/$tag/'),
   );
 }
 
 Uri releaseAssetUri(String tag, String name) {
-  return Uri.https('github.com', '/$repository/releases/download/$tag/$name');
+  return Uri.https('api2.getbesthubs.com', '/downloads/$tag/$name');
 }
 
 Future<String> fileSha256(String path) {

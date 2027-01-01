@@ -98,6 +98,13 @@ abstract class CoreHandlerInterface {
     try {
       await _call(method);
     } catch (error) {
+      // 方案5五: 断开后 traffic.reset 遇 core_unavailable 是预期
+      // 状态, 不记 failed; 核心在跑时失败才 debug 一行。
+      if (method == CoreMethod.trafficReset &&
+          error is CoreMethodException &&
+          error.isCoreUnavailable) {
+        return;
+      }
       commonPrint.log(
         '${method.wireName} failed: $error',
         logLevel: coreFailureLogLevel(error),

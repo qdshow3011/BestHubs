@@ -278,7 +278,7 @@ void main() {
 
       expect(container.read(updateDownloadStateProvider), isNull);
       expect(launched, [
-        Uri.parse('https://github.com/$repository/releases/tag/v0.8.96'),
+        Uri.parse('https://api2.getbesthubs.com/downloads/v0.8.96/'),
       ]);
       expect(
         printed,

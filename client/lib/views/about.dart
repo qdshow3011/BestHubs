@@ -30,11 +30,25 @@ class AboutView extends ConsumerWidget {
     final commonAction = ref.read(commonActionProvider.notifier);
     final channel = ref.read(appSettingProvider).updateChannel;
     final result = await globalState.loadingRun(
-      () async => (release: await request.checkForUpdate(channel)),
+      () async {
+        try {
+          return (
+            release: await request.checkForUpdate(channel),
+            failed: false,
+          );
+        } catch (_) {
+          return (release: null, failed: true);
+        }
+      },
       title: context.appLocalizations.checkUpdate,
       tag: LoadingTag.checkUpdate,
     );
     if (result == null) return;
+    if (result.failed) {
+      // 方案5一: 手动检查失败明示重试, 自动检查才静默。
+      dialogs.showBanner(localizeZh('检查失败，请重试'), level: BannerLevel.error);
+      return;
+    }
     unawaited(
       commonAction.checkUpdateResultHandle(data: result.release, isUser: true),
     );

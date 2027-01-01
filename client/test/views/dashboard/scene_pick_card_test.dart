@@ -39,6 +39,7 @@ class _FakeScenePick extends ScenePickNotifier {
     AiApp? app,
     bool forceAuto = false,
     int? maxCandidates,
+    bool keepSelectedOnFailure = false,
   }) async {
     calls.add((scenario, app));
     return state;

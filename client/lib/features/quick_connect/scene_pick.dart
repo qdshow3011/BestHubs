@@ -143,9 +143,14 @@ class ScenePickNotifier extends Notifier<ScenePickState> {
     AiApp? app,
     bool forceAuto = false,
     int? maxCandidates,
+    bool keepSelectedOnFailure = false,
   }) async {
     final generation = ++_generation;
     final previousScenario = ref.read(overseasScenarioProvider);
+    // 方案5七: 手工选场景即时选中, 失败保留所选不回滚。
+    if (keepSelectedOnFailure) {
+      ref.read(overseasScenarioProvider.notifier).select(scenario.canonical);
+    }
     if (app != null) {
       ref.read(aiAppProvider.notifier).select(app);
     }
@@ -163,7 +168,9 @@ class ScenePickNotifier extends Notifier<ScenePickState> {
       String? detail,
     ]) {
       if (stale()) return state;
-      ref.read(overseasScenarioProvider.notifier).select(previousScenario);
+      if (!keepSelectedOnFailure) {
+        ref.read(overseasScenarioProvider.notifier).select(previousScenario);
+      }
       return state = ScenePickState(
         phase: ScenePickPhase.failed,
         scenario: target,

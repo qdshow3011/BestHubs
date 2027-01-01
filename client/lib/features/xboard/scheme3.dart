@@ -110,6 +110,19 @@ class ApiHostFailover {
     return true;
   }
 
+  /// 方案5四: failover 双向。当前活跃域名失败时切到另一域名
+  /// (主失败切备并记住, 备失败切主并清记住期); 每请求由调用方
+  /// 保证双域名各至多试一次。返回是否已切换。
+  bool markActiveFailed(Uri uri) {
+    if (uri.host != primaryHost && uri.host != backupHost) return false;
+    if (onBackup) {
+      _backupUntil = null;
+      return true;
+    }
+    _backupUntil = DateTime.now().add(remember);
+    return true;
+  }
+
   void markSuccess() {
     // 备域名成功后保持到记住期满，不来回抖动。
   }

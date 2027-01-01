@@ -19,6 +19,7 @@ import 'device_identity.dart';
 import 'models.dart';
 import 'scheme3.dart';
 import 'scheme4.dart';
+import 'scheme5.dart';
 
 part 'generated/xboard.g.dart';
 
@@ -804,7 +805,7 @@ class Xboard extends _$Xboard {
       state = state.copyWith(clearSyncError: true, lastSyncAt: DateTime.now());
       return true;
     } catch (error) {
-      state = state.copyWith(syncError: error.toString());
+      state = state.copyWith(syncError: syncFailureNotice(error));
       return false;
     }
   }
@@ -876,7 +877,14 @@ class Xboard extends _$Xboard {
       // failed import is retried instead of looking fresh for 15 minutes.
       state = state.copyWith(clearSyncError: true, lastSyncAt: DateTime.now());
     } catch (error) {
-      state = state.copyWith(syncError: error.toString());
+      // 方案5四: 页面明示已保留上次数据, 日志一行无堆栈,
+      // 缓存与最近同步时间不清空。
+      commonPrint.log(
+        'sync failed stage=${downloadStageOf(error)} '
+        'hosts=aaa,api2 ${compactError(error)}',
+        logLevel: LogLevel.warning,
+      );
+      state = state.copyWith(syncError: syncFailureNotice(error));
       rethrow;
     }
   }

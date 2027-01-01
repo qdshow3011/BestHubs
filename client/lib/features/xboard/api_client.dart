@@ -331,13 +331,20 @@ class XboardApiClient {
             error.response?.data,
           );
           final options = error.requestOptions;
-          final connectFailure =
+          // 方案5四: 连接失败与 502/503/504 同等触发双向切换,
+          // 每请求双域名各至多一次; 双域名都失败才抛原始错误,
+          // 页面明示由 syncFailureNotice 负责, 这里不打堆栈。
+          final switchable =
               error.type == DioExceptionType.connectionError ||
               error.type == DioExceptionType.connectionTimeout ||
-              error.type == DioExceptionType.sendTimeout;
-          if (connectFailure &&
+              error.type == DioExceptionType.sendTimeout ||
+              (error.type == DioExceptionType.badResponse &&
+                  (error.response?.statusCode == 502 ||
+                      error.response?.statusCode == 503 ||
+                      error.response?.statusCode == 504));
+          if (switchable &&
               options.extra['bh_failover_tried'] != true &&
-              failover.markPrimaryFailed(options.uri)) {
+              failover.markActiveFailed(options.uri)) {
             options.extra['bh_failover_tried'] = true;
             options.baseUrl = '';
             options.path = failover.rewrite(options.uri).toString();

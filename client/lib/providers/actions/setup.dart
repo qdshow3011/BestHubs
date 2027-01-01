@@ -328,6 +328,9 @@ class SetupAction extends _$SetupAction {
   }
 
   Future<bool> _stop(_RunRequest request) async {
+    // 方案5五: 未连接时不发 traffic.reset (预期状态, 不记 failed);
+    // 本地计数照常清零。
+    final wasRunning = ref.read(isStartProvider);
     (Object, StackTrace)? unanswered;
     // One last traffic report, fired without awaiting it: the stop
     // itself never waits on the panel answering.
@@ -359,7 +362,7 @@ class SetupAction extends _$SetupAction {
     if (coreInTunnel) {
       ref.read(coreStatusProvider.notifier).value = CoreStatus.disconnected;
     }
-    resetCoreTraffic();
+    if (wasRunning) resetCoreTraffic();
     ref.read(trafficsProvider.notifier).clear();
     ref.read(totalTrafficProvider.notifier).value = const Traffic();
     // A silent Core is gone or hung; running again would proxy traffic to it.

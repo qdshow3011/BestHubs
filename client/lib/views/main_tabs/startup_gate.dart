@@ -9,6 +9,7 @@ import 'package:shtong/features/quick_connect/scene_availability.dart';
 import 'package:shtong/features/quick_connect/scene_pick.dart';
 import 'package:shtong/features/quick_connect/state.dart';
 import 'package:shtong/features/xboard/scheme3.dart';
+import 'package:shtong/features/xboard/scheme5.dart';
 import 'package:shtong/features/xboard/state.dart';
 import 'package:shtong/features/xboard/view.dart';
 import 'package:shtong/providers/providers.dart';
@@ -159,6 +160,8 @@ class _StartupFunctionPage extends ConsumerStatefulWidget {
 class _StartupFunctionPageState extends ConsumerState<_StartupFunctionPage> {
   var _autoStep = 0;
   String? _autoNotice;
+  // 方案5七: 本次冷启动已手工选场景, 自动链立即取消让路。
+  var _manualSceneChosen = false;
 
   @override
   void initState() {
@@ -191,13 +194,19 @@ class _StartupFunctionPageState extends ConsumerState<_StartupFunctionPage> {
   /// （scenePick 内部口径）。
   Future<void> _coldStartAutoChain() async {
     await ref.read(overseasScenarioProvider.notifier).ensureLoaded();
-    if (!mounted) return;
+    if (!mounted ||
+        !autoChainMayContinue(manualSceneChosen: _manualSceneChosen)) {
+      return;
+    }
     ref
         .read(overseasScenarioProvider.notifier)
         .select(OverseasScenario.general);
     setState(() => _autoStep = 1);
     await ref.read(autoConnectProvider.notifier).ensureLoaded();
-    if (!mounted) return;
+    if (!mounted ||
+        !autoChainMayContinue(manualSceneChosen: _manualSceneChosen)) {
+      return;
+    }
     final account = ref.read(xboardProvider);
     final action = startupAutoAction(
       authed: account.authed,
@@ -225,7 +234,10 @@ class _StartupFunctionPageState extends ConsumerState<_StartupFunctionPage> {
           .update((state) => state.copyWith(enable: true));
     }
     await ref.read(scenePickProvider.notifier).apply(OverseasScenario.general);
-    if (!mounted) return;
+    if (!mounted ||
+        !autoChainMayContinue(manualSceneChosen: _manualSceneChosen)) {
+      return;
+    }
     final pick = ref.read(scenePickProvider);
     setState(() {
       _autoStep = pick.phase == ScenePickPhase.done ? 3 : 0;
@@ -259,6 +271,7 @@ class _StartupFunctionPageState extends ConsumerState<_StartupFunctionPage> {
     // best node for the current scene (the pick starts the core,
     // probes candidates through their exits and selects the
     // winner), instead of reusing whatever node was focused.
+    _manualSceneChosen = true;
     ref.read(autoConnectProvider.notifier).markManualConnect();
     final act = homeConnectAction(isAndroid: system.isAndroid, value: true);
     if (act.enableVpnSetting) {
@@ -330,9 +343,21 @@ class _StartupFunctionPageState extends ConsumerState<_StartupFunctionPage> {
                       ? Text(localizeZh('已按场景自动优选节点'))
                       : null,
                   isSelected: item == scenario,
-                  onPressed: () => unawaited(
-                    ref.read(scenePickProvider.notifier).apply(item),
-                  ),
+                  onPressed: () {
+                    // 方案5七: 手工优先, 立即取消自动链并即时选中;
+                    // 失败保留所选明示, 不跳回普通跨境。
+                    _manualSceneChosen = true;
+                    setState(() {
+                      _autoStep = 0;
+                      _autoNotice = null;
+                    });
+                    ref.read(autoConnectProvider.notifier).markManualConnect();
+                    unawaited(
+                      ref
+                          .read(scenePickProvider.notifier)
+                          .apply(item, keepSelectedOnFailure: true),
+                    );
+                  },
                 ),
             ],
           ),

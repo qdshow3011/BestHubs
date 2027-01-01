@@ -283,9 +283,10 @@ class CommonAction extends _$CommonAction {
     try {
       res = await request.checkForUpdate(setting.updateChannel);
     } catch (error) {
+      // 方案5一: 自动检查失败静默 debug, 不 warning 不弹窗。
       commonPrint.log(
         'checkForUpdate failed: ${compactError(error)}',
-        logLevel: LogLevel.warning,
+        logLevel: LogLevel.debug,
       );
       return false;
     }

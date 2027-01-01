@@ -60,6 +60,11 @@ String syncStatusText({
   if (busy) return '正在同步…';
   final error = syncError?.trim() ?? '';
   if (error.isNotEmpty) {
+    if (error.startsWith('同步失败')) {
+      return lastSyncAt == null
+          ? error
+          : '最近同步 ${_hhmm(lastSyncAt)} 成功，其后$error';
+    }
     final short = error.length > 60 ? '${error.substring(0, 60)}…' : error;
     return lastSyncAt == null
         ? '同步失败（$short），点按重试'
