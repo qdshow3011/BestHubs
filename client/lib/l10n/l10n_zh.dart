@@ -5626,6 +5626,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get authEmailHint => '请输入邮箱';
 
   @override
+  String get authPhoneOrEmailHint => '请输入手机号或 Email';
+
+  @override
   String get authPasswordHint => '请输入密码';
 
   @override
@@ -11812,6 +11815,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get authEmailHint => '請輸入電郵';
+
+  @override
+  String get authPhoneOrEmailHint => '請輸入手機號或 Email';
 
   @override
   String get authPasswordHint => '請輸入密碼';

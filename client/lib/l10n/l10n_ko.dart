@@ -5795,6 +5795,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get authEmailHint => 'Enter your email';
 
   @override
+  String get authPhoneOrEmailHint => '전화번호 또는 Email을 입력하세요';
+
+  @override
   String get authPasswordHint => 'Enter your password';
 
   @override

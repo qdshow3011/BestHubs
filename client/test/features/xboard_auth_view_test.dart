@@ -79,6 +79,7 @@ void main() {
     expect(find.text('AI应用加速器'), findsNothing);
     expect(find.text('账号'), findsWidgets);
     expect(find.text('忘记密码'), findsOneWidget);
+    expect(find.text('请输入手机号或 Email'), findsOneWidget);
     expect(find.text('高级设置'), findsNothing);
     expect(find.textContaining('账号与余额独立'), findsNothing);
     expect(find.text('https://panel.example.com'), findsNothing);
@@ -93,6 +94,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('确认密码'), findsOneWidget);
+    expect(find.text('请输入手机号或 Email'), findsOneWidget);
     expect(find.text('邀请码（可选）'), findsOneWidget);
     expect(find.text('已有账号？去登录'), findsOneWidget);
   });

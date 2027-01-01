@@ -5995,6 +5995,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get authEmailHint => 'Enter your email';
 
   @override
+  String get authPhoneOrEmailHint => 'Saisissez votre numéro de téléphone ou Email';
+
+  @override
   String get authPasswordHint => 'Enter your password';
 
   @override

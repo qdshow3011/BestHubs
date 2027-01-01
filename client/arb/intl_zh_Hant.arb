@@ -1787,6 +1787,7 @@
   "aiChatDefaultModelHint": "對話預設模型",
   "advancedSettings": "高級設定",
   "authEmailHint": "請輸入電郵",
+  "authPhoneOrEmailHint": "請輸入手機號或 Email",
   "authPasswordHint": "請輸入密碼",
   "authConfirmPasswordHint": "請再次輸入密碼",
   "authCodeHint": "請輸入電郵驗證碼",

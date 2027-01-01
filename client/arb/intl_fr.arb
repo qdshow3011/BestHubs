@@ -1796,6 +1796,7 @@
   "aiChatDefaultModelHint": "Chat default model",
   "advancedSettings": "Advanced settings",
   "authEmailHint": "Enter your email",
+  "authPhoneOrEmailHint": "Saisissez votre numéro de téléphone ou Email",
   "authPasswordHint": "Enter your password",
   "authConfirmPasswordHint": "Enter your password again",
   "authCodeHint": "Enter the email code",

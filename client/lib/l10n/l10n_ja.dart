@@ -5719,6 +5719,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get authEmailHint => 'Enter your email';
 
   @override
+  String get authPhoneOrEmailHint => '電話番号または Email を入力してください';
+
+  @override
   String get authPasswordHint => 'Enter your password';
 
   @override

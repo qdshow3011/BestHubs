@@ -1796,6 +1796,7 @@
   "aiChatDefaultModelHint": "Chat default model",
   "advancedSettings": "Advanced settings",
   "authEmailHint": "Enter your email",
+  "authPhoneOrEmailHint": "전화번호 또는 Email을 입력하세요",
   "authPasswordHint": "Enter your password",
   "authConfirmPasswordHint": "Enter your password again",
   "authCodeHint": "Enter the email code",

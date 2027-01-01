@@ -492,6 +492,7 @@ class _XboardAuthViewState extends ConsumerState<_XboardAuthView> {
           controller: _emailController,
           focusNode: _emailFocus,
           glyph: AppGlyphs.account,
+          hintText: context.appLocalizations.authPhoneOrEmailHint,
           errorText: _emailError,
           enabled: !_saving,
           keyboardType: TextInputType.text,

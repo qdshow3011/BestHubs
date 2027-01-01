@@ -10566,6 +10566,12 @@ abstract class AppLocalizations {
   /// **'Enter your email'**
   String get authEmailHint;
 
+  /// No description provided for @authPhoneOrEmailHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your phone number or Email'**
+  String get authPhoneOrEmailHint;
+
   /// No description provided for @authPasswordHint.
   ///
   /// In en, this message translates to:

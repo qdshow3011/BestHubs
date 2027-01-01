@@ -5940,6 +5940,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get authEmailHint => 'Enter your email';
 
   @override
+  String get authPhoneOrEmailHint => 'Введите номер телефона или Email';
+
+  @override
   String get authPasswordHint => 'Enter your password';
 
   @override

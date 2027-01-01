@@ -1796,6 +1796,7 @@
   "aiChatDefaultModelHint": "Chat default model",
   "advancedSettings": "Advanced settings",
   "authEmailHint": "Enter your email",
+  "authPhoneOrEmailHint": "電話番号または Email を入力してください",
   "authPasswordHint": "Enter your password",
   "authConfirmPasswordHint": "Enter your password again",
   "authCodeHint": "Enter the email code",
