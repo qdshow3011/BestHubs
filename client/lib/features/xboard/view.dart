@@ -492,7 +492,6 @@ class _XboardAuthViewState extends ConsumerState<_XboardAuthView> {
           controller: _emailController,
           focusNode: _emailFocus,
           glyph: AppGlyphs.account,
-          hintText: localizeZh('国内手机号直接填，境外号带国家码如 +852…，或填邮箱'),
           errorText: _emailError,
           enabled: !_saving,
           keyboardType: TextInputType.text,
@@ -718,7 +717,7 @@ class _AuthField extends StatefulWidget {
     required this.label,
     required this.controller,
     required this.glyph,
-    required this.hintText,
+    this.hintText,
     this.focusNode,
     this.errorText,
     this.enabled = true,
@@ -732,7 +731,7 @@ class _AuthField extends StatefulWidget {
   final String label;
   final TextEditingController controller;
   final Glyph glyph;
-  final String hintText;
+  final String? hintText;
   final FocusNode? focusNode;
   final String? errorText;
   final bool enabled;
