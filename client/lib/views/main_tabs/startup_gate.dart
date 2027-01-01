@@ -163,15 +163,6 @@ class _StartupFunctionPageState extends ConsumerState<_StartupFunctionPage> {
   @override
   void initState() {
     super.initState();
-    // 方案4四：启动立即加载订阅，与场景/探活/自动连接并行，
-    // 不串行等待；手动断开照拉不自连，未登录不拉。
-    if (ref.read(xboardProvider).authed) {
-      unawaited(
-        ref
-            .read(xboardProvider.notifier)
-            .syncSelectedNodesAfterLogin(announce: false),
-      );
-    }
     unawaited(_coldStartAutoChain());
     ref.listenManual(coreStatusProvider, (_, next) {
       if (next == CoreStatus.connected) {
