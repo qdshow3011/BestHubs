@@ -499,19 +499,6 @@ class XboardApiClient {
     });
   }
 
-  Future<List<Map<String, Object?>>> _getList(
-    String path, [
-    Map<String, Object?>? query,
-  ]) {
-    return _guardResponse(
-      () => _dio.getUri(
-        _uri(path, query),
-        options: Options(headers: _authHeaders),
-      ),
-      _envelopeList,
-    );
-  }
-
   Future<Map<String, Object?>> _post(
     String path,
     Map<String, Object?> body, {
