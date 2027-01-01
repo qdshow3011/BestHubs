@@ -403,7 +403,7 @@ class ProfilesAction extends _$ProfilesAction {
   Future<void> addProfileFormFile() async {
     final platformFile = await globalState.safeRun(picker.pickerFile);
     if (platformFile == null) return;
-    final List<int> bytes;
+    final Uint8List bytes;
     try {
       bytes = await platformFile.readBytes();
     } catch (_) {
