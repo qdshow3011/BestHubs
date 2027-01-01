@@ -7,6 +7,7 @@ import 'package:shtong/features/xboard/ai_common.dart';
 import 'package:shtong/features/quick_connect/scene_pick.dart';
 import 'package:shtong/features/xboard/ai_models_view.dart';
 import 'package:shtong/features/xboard/server_groups_view.dart';
+import 'package:shtong/features/xboard/scheme4.dart';
 import 'package:shtong/features/xboard/state.dart';
 import 'package:shtong/providers/providers.dart';
 import 'package:shtong/ui/icons/icons.dart';
@@ -121,6 +122,7 @@ class _ConfigViewState extends ConsumerState<ConfigView> {
     final mode = ref.watch(
       patchClashConfigProvider.select((state) => state.mode),
     );
+    final account = ref.watch(xboardProvider);
     return Scaffold(
       title: l10n.navConfig,
       body: ListView(
@@ -133,6 +135,29 @@ class _ConfigViewState extends ConsumerState<ConfigView> {
                 generateSection(
                   title: localizeZh('节点配置'),
                   items: [
+                    DecorationListItem(
+                      leading: const GlyphIcon(AppGlyphs.refresh),
+                      title: Text(localizeZh('数据同步')),
+                      subtitle: Text(
+                        localizeZh(
+                          account.authed
+                              ? syncStatusText(
+                                  busy: account.busy,
+                                  lastSyncAt: account.lastSyncAt,
+                                  syncError: account.syncError,
+                                )
+                              : '未登录，登录后同步',
+                        ),
+                      ),
+                      onPressed: account.authed && !account.busy
+                          ? () => unawaited(
+                              ref
+                                  .read(xboardProvider.notifier)
+                                  .syncAccount()
+                                  .catchError((Object _) {}),
+                            )
+                          : null,
+                    ),
                     ListItem.open(
                       leading: const GlyphIcon(AppGlyphs.proxies),
                       title: Text(localizeZh('节点配置')),

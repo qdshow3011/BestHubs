@@ -27,7 +27,7 @@ void main() {
     expect(recoveryNotice(null), contains('工单'));
     expect(
       authErrorNotice('HTTP 503 paused', isRegister: true),
-      contains('注册暂时暂停'),
+      contains('服务端维护'),
     );
     expect(authErrorNotice('phone_exists', isRegister: true), contains('已被注册'));
   });

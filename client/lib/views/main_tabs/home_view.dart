@@ -12,6 +12,7 @@ import 'package:shtong/features/quick_connect/scene_pick.dart';
 import 'package:shtong/features/quick_connect/state.dart';
 import 'package:shtong/features/xboard/balance_view.dart';
 import 'package:shtong/features/xboard/models.dart';
+import 'package:shtong/features/xboard/scheme4.dart';
 import 'package:shtong/features/xboard/state.dart';
 import 'package:shtong/models/models.dart';
 import 'package:shtong/pages/scan.dart';
@@ -55,14 +56,16 @@ String homeConnectivityParagraph(
 ({String text, bool ok}) connectivityVerdict({
   required int measured,
   required bool hasNodes,
+  bool authed = true,
+  bool? networkOk,
 }) {
-  if (measured > 0) {
-    return (text: localizeZh('已测试全部 $measured 个节点，列表已按延迟从短到长排序'), ok: true);
-  }
-  if (!hasNodes) {
-    return (text: localizeZh('暂无可用节点，订阅未加载，请刷新订阅或重新登录后重试'), ok: false);
-  }
-  return (text: localizeZh('节点延迟测试未完成，请先连接VPN后重试'), ok: false);
+  final verdict = probeVerdict(
+    measured: measured,
+    hasNodes: hasNodes,
+    authed: authed,
+    networkOk: networkOk,
+  );
+  return (text: localizeZh(verdict.text), ok: verdict.ok);
 }
 
 class HomeView extends ConsumerStatefulWidget {
@@ -220,6 +223,22 @@ class _HomeViewState extends ConsumerState<HomeView> {
   /// when no groups had loaded, so a tap looked like nothing happened.
   Future<void> _connectivityTest(String? nodeName) async {
     if (_testing) return;
+    try {
+      await ref
+          .read(coreActionProvider.notifier)
+          .withProbeCore(() => _connectivityTestInner(nodeName));
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _testing = false;
+          _testStep = null;
+          _testResults = [(text: localizeZh('探活核心未启动，未测成：$error'), ok: false)];
+        });
+      }
+    }
+  }
+
+  Future<void> _connectivityTestInner(String? nodeName) async {
     final l10n = context.appLocalizations;
     // No selected node still measures every node (v0.2.29): the press
     // always refreshes all delays and the sort order; only the
@@ -254,6 +273,24 @@ class _HomeViewState extends ConsumerState<HomeView> {
         _testStep = '1/2 ${l10n.homeConnectivityStepNode}';
       });
     }
+    final authed = ref.read(xboardProvider).authed;
+    final hasAnyNode = ref
+        .read(groupsProvider)
+        .any((group) => group.all.isNotEmpty);
+    if (probeGate(authed: authed, hasNodes: hasAnyNode) != ProbeGate.run) {
+      setState(() {
+        _testing = false;
+        _testStep = null;
+        _testResults = [
+          connectivityVerdict(
+            measured: 0,
+            hasNodes: hasAnyNode,
+            authed: authed,
+          ),
+        ];
+      });
+      return;
+    }
     final allNodesTest = ref
         .read(proxiesActionProvider.notifier)
         .testAllNodes()
@@ -281,18 +318,37 @@ class _HomeViewState extends ConsumerState<HomeView> {
     setState(() => _testStep = localizeZh('正在测试全部节点延迟…'));
     final testedCount = await allNodesTest;
     if (stale()) return;
+    setState(() => _testStep = localizeZh('正在检测当前场景可用节点…'));
+    await ref
+        .read(sceneAvailabilityProvider.notifier)
+        .sweep(
+          ref.read(overseasScenarioProvider).canonical,
+          force: true,
+          manual: true,
+        )
+        .catchError((Object _) {});
+    if (stale()) return;
+    bool? networkOk;
+    if (testedCount == 0) {
+      try {
+        await ref.read(xboardProvider.notifier).syncAccount();
+        networkOk = true;
+      } catch (_) {
+        networkOk = false;
+      }
+      if (stale()) return;
+    }
     setState(() {
       _testing = false;
       _testStep = null;
-      // Completion note only (v0.2.30): no specific node's delay,
-      // just how many nodes were tested and that the list is now
-      // sorted shortest-delay first.
       _testResults = [
         connectivityVerdict(
           measured: testedCount,
           hasNodes: ref
               .read(groupsProvider)
               .any((group) => group.all.isNotEmpty),
+          authed: ref.read(xboardProvider).authed,
+          networkOk: networkOk,
         ),
       ];
     });
@@ -301,6 +357,8 @@ class _HomeViewState extends ConsumerState<HomeView> {
   void _cancelConnectivityTest() {
     if (!_testing) return;
     _testGeneration++;
+    ref.read(sceneAvailabilityProvider.notifier).cancelSweep();
+    ref.read(proxiesActionProvider.notifier).cancelDelayTests();
     setState(() {
       _testing = false;
       _testStep = null;

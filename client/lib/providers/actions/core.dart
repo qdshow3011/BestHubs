@@ -84,6 +84,43 @@ class CoreAction extends _$CoreAction {
     return true;
   }
 
+  var _probeSessionActive = false;
+
+  bool get probeSessionActive => _probeSessionActive;
+
+  /// 方案4五：未连接探活的核心探活模式。核心已连通时直接探；
+  /// 未连通且连接开关关时，只启动核心会话探活——iOS 隧道
+  /// 启动不接管流量（capture 只在 startListener 打开，本路
+  /// 径不调用），桌面/Android 只起核心进程不起监听/TUN；
+  /// 探完停会话恢复未连接，连接开关状态不变。连接开关开
+  /// 但核心未连通（连接中/失步）不另起会话，交原连接链。
+  Future<T> withProbeCore<T>(Future<T> Function() run) async {
+    if (ref.read(coreStatusProvider) == CoreStatus.connected ||
+        ref.read(isStartProvider) ||
+        _probeSessionActive) {
+      return run();
+    }
+    _probeSessionActive = true;
+    try {
+      ref.read(coreStatusProvider.notifier).value = CoreStatus.connecting;
+      final result = await startLifecycle();
+      if (!await _applyLifecycleResult(result)) {
+        throw StateError('探活核心未启动');
+      }
+      await ref.read(setupActionProvider.notifier).applyProfile(force: true);
+      await ref.read(proxiesActionProvider.notifier).updateGroups();
+      return await run();
+    } finally {
+      _probeSessionActive = false;
+      try {
+        await stopLifecycle();
+      } catch (_) {}
+      if (!ref.read(isStartProvider)) {
+        ref.read(coreStatusProvider.notifier).value = CoreStatus.disconnected;
+      }
+    }
+  }
+
   Future<void> closeConnection(String id) async {
     await _core.closeConnection(id);
   }

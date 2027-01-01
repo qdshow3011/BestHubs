@@ -80,6 +80,17 @@ class ApplicationState extends ConsumerState<Application> {
       }
       _autoUpdateProfilesTask();
       _nodeSyncTask();
+      // 方案4六：前台恢复照常同步，未连接不跳过（15 分钟门）。
+      ref.listenManual(appVisibleProvider, (_, visible) {
+        if (visible) {
+          unawaited(
+            ref
+                .read(xboardProvider.notifier)
+                .syncAccountIfStale()
+                .catchError((Object _) => false),
+          );
+        }
+      });
       _initLink();
       if (!safeModeBuild) {
         unawaited(app?.initShortcuts());
@@ -172,6 +183,14 @@ class ApplicationState extends ConsumerState<Application> {
   Future<void> _handleConnectivityChanged(NetworkState state) async {
     commonPrint.log(
       'connectivityChanged wifi: ${state.wifi} vpn: ${state.vpn}',
+    );
+    // 方案4六：网络切换后补同步（未连接照常，15 分钟门防抖，
+    // 断网失败明示于最近同步状态，恢复后自动补上）。
+    unawaited(
+      ref
+          .read(xboardProvider.notifier)
+          .syncAccountIfStale()
+          .catchError((Object _) => false),
     );
     unawaited(ref.read(systemActionProvider.notifier).updateLocalIp());
     final hasVpn = state.vpn;

@@ -18,6 +18,7 @@ import 'api_client.dart';
 import 'device_identity.dart';
 import 'models.dart';
 import 'scheme3.dart';
+import 'scheme4.dart';
 
 part 'generated/xboard.g.dart';
 
@@ -267,6 +268,23 @@ class Xboard extends _$Xboard {
     _authData = authDataRaw?.trim();
     if (_client?.baseUrl != normalizePanelBaseUrl(baseUrl)) _dropClient();
     _client?.authData = _authData;
+    final authedNow = _authData != null && _authData!.isNotEmpty;
+    state = state.copyWith(
+      baseUrl: baseUrl,
+      email: email,
+      authed: authedNow,
+      initialized: true,
+    );
+    // 方案4四/六：已登录冷启动第一时间并行加载订阅与同步，
+    // 不等缓存读取/场景/探活；手动断开照拉，未登录不拉。
+    // 面板直连，不依赖 VPN 已连接。
+    if (shouldLoadSubscriptionNow(
+      authed: authedNow,
+      manualDisconnected: false,
+    )) {
+      prewarmPanel();
+      unawaited(syncSelectedNodesAfterLogin(announce: false));
+    }
     XboardAiOverview? cachedOverview;
     try {
       final cached = await preferences.getAiOverviewCache();
@@ -279,19 +297,7 @@ class Xboard extends _$Xboard {
     } catch (_) {
       cachedOverview = null;
     }
-    state = state.copyWith(
-      baseUrl: baseUrl,
-      email: email,
-      authed: _authData != null && _authData!.isNotEmpty,
-      initialized: true,
-      aiOverview: cachedOverview,
-    );
-    if (state.authed) {
-      // Auto-login must not block the startup page on the full sync:
-      // the saved session and profile already work, nodes refresh in
-      // the background.
-      unawaited(syncSelectedNodesAfterLogin(announce: false));
-    }
+    state = state.copyWith(aiOverview: cachedOverview);
   }
 
   Future<void> setBaseUrl(String raw) async {
@@ -754,6 +760,10 @@ class Xboard extends _$Xboard {
   Future<bool> syncAccountIfStale({
     Duration maxAge = const Duration(minutes: 15),
   }) async {
+    // 方案4六：未连接照常同步；仅未登录不跑。
+    if (!shouldSyncNow(authed: state.authed, connected: false)) {
+      return false;
+    }
     final last = state.lastSyncAt;
     if (last != null && DateTime.now().difference(last) < maxAge) {
       return false;
@@ -793,7 +803,8 @@ class Xboard extends _$Xboard {
       await importSubscription();
       state = state.copyWith(clearSyncError: true, lastSyncAt: DateTime.now());
       return true;
-    } catch (_) {
+    } catch (error) {
+      state = state.copyWith(syncError: error.toString());
       return false;
     }
   }

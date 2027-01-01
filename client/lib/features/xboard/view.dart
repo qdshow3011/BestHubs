@@ -21,6 +21,7 @@ import 'api_client.dart';
 import 'devices_view.dart';
 import 'models.dart';
 import 'scheme3.dart';
+import 'scheme4.dart';
 import 'state.dart';
 
 class XboardView extends ConsumerStatefulWidget {
@@ -154,13 +155,13 @@ class _XboardAccountView extends ConsumerWidget {
               leading: const GlyphIcon(AppGlyphs.refresh),
               title: Text(appLocalizations.syncNow),
               subtitle: Text(
-                state.busy
-                    ? appLocalizations.syncingAccount
-                    : state.syncError != null
-                    ? appLocalizations.syncFailedRetry
-                    : state.lastSyncAt == null
-                    ? appLocalizations.updateSubscription
-                    : state.lastSyncAt!.show,
+                localizeZh(
+                  syncStatusText(
+                    busy: state.busy,
+                    lastSyncAt: state.lastSyncAt,
+                    syncError: state.syncError,
+                  ),
+                ),
               ),
               onPressed: state.busy
                   ? null
@@ -480,14 +481,6 @@ class _XboardAuthViewState extends ConsumerState<_XboardAuthView> {
             onChanged: _saving ? (_) {} : _setMode,
           ),
         ErrorBanner(message: _error),
-        if (isRegister)
-          Text(
-            localizeZh(
-              '手机号或邮箱均可注册，自设密码、不做验证；请牢记密码。'
-              '${recoveryNotice(_recovery)}',
-            ),
-            style: AppTextStyle.footnote.of(context),
-          ),
         if (isForget)
           Text(
             localizeZh(recoveryNotice(_recovery)),

@@ -21,10 +21,10 @@ void main() {
     expect(v.text, isNot(contains('暂无可用延迟数据')));
   });
 
-  test('verdict: nodes but core refused probes asks to connect first', () {
+  test('verdict: nodes but probes failed, no connect-first demand', () {
     final v = connectivityVerdict(measured: 0, hasNodes: true);
     expect(v.ok, isFalse);
-    expect(v.text, contains('先连接VPN'));
+    expect(v.text, isNot(contains('先连接VPN')));
     expect(v.text, isNot(contains('已测试全部')));
   });
 

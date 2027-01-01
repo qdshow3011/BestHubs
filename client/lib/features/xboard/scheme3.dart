@@ -72,14 +72,11 @@ bool recoveryCodeEnabled(Map<String, Object?>? info, AccountKind kind) {
   };
 }
 
-/// 公开注册被 503 暂停封住时的如实文案（待用户拍板放开）。
-const registerPausedNotice =
-    '注册暂时暂停开放（网站维护中），已有账号可直接登录；'
-    '恢复开放后即可用手机号或邮箱注册。';
-
+/// 注册已放行（方案4一）：真 503 只明示服务端维护+重试，
+/// 不再归因于暂停开放。
 String authErrorNotice(Object error, {required bool isRegister}) {
   final text = '$error';
-  if (isRegister && text.contains('503')) return registerPausedNotice;
+  if (text.contains('503')) return '服务端维护中，请稍后重试';
   if (text.contains('phone_exists')) return '该手机号已被注册，请直接登录或换一个手机号';
   if (text.contains('email_exists')) return '该邮箱已被注册，请直接登录或换一个邮箱';
   return text;

@@ -409,6 +409,7 @@ String? getFileNameForDisposition(String? disposition) {
 /// across, in order. Any other host returns the URL alone.
 const officialPanelHosts = [
   'aaa.getbesthubs.com',
+  'api2.getbesthubs.com',
   'www.getbesthubs.com',
   'getbesthubs.com',
 ];

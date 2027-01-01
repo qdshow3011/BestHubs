@@ -163,6 +163,15 @@ class _StartupFunctionPageState extends ConsumerState<_StartupFunctionPage> {
   @override
   void initState() {
     super.initState();
+    // 方案4四：启动立即加载订阅，与场景/探活/自动连接并行，
+    // 不串行等待；手动断开照拉不自连，未登录不拉。
+    if (ref.read(xboardProvider).authed) {
+      unawaited(
+        ref
+            .read(xboardProvider.notifier)
+            .syncSelectedNodesAfterLogin(announce: false),
+      );
+    }
     unawaited(_coldStartAutoChain());
     ref.listenManual(coreStatusProvider, (_, next) {
       if (next == CoreStatus.connected) {
@@ -305,26 +314,6 @@ class _StartupFunctionPageState extends ConsumerState<_StartupFunctionPage> {
             ],
           ),
           generateSection(
-            title: localizeZh('自动连接'),
-            items: [
-              DecorationListItem(
-                leading: const GlyphIcon(AppGlyphs.vpn),
-                title: Text(
-                  localizeZh(
-                    _autoNotice ??
-                        switch (_autoStep) {
-                          1 => '已选普通跨境，准备测连通…',
-                          2 => '普通跨境：测连通并自动连接中…',
-                          3 => '普通跨境：已自动连接',
-                          _ => '普通跨境：等待自动连接',
-                        },
-                  ),
-                ),
-                subtitle: Text(localizeZh('冷启动自动普通跨境→测连通→连接；手动断开后下次不自动连。')),
-              ),
-            ],
-          ),
-          generateSection(
             title: l10n.homeScenePick,
             footer: localizeZh(
               '点场景即连接并按场景自动优选节点，启动页不显示节点；进入首页后只显示支持当前场景的节点，按延迟从短到长排列。',
@@ -363,7 +352,17 @@ class _StartupFunctionPageState extends ConsumerState<_StartupFunctionPage> {
                 title: Text(
                   connected ? l10n.homeConnected : l10n.homeNotConnected,
                 ),
-                subtitle: Text(localizeZh('打开即按当前场景自动优选节点并连接')),
+                subtitle: Text(
+                  localizeZh(
+                    _autoNotice ??
+                        switch (_autoStep) {
+                          1 => '已选普通跨境，准备测连通…',
+                          2 => '测连通并自动连接中…',
+                          3 => '已自动连接',
+                          _ => '打开即按当前场景自动优选节点并连接',
+                        },
+                  ),
+                ),
                 value: running,
                 onChanged: _setRunning,
               ),

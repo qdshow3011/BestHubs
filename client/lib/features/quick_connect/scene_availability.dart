@@ -303,6 +303,15 @@ class SceneAvailabilityNotifier extends Notifier<SceneAvailabilityState> {
     return const SceneAvailabilityState();
   }
 
+  /// 取消进行中的场景探测（手动测试取消时调用）。
+  void cancelSweep() {
+    _generation++;
+    _sweepingScenario = null;
+    if (state.sweeping) {
+      state = state.copyWith(sweeping: false, clearFrozen: true);
+    }
+  }
+
   void clear() {
     _generation++;
     _sweepingScenario = null;
@@ -396,9 +405,18 @@ class SceneAvailabilityNotifier extends Notifier<SceneAvailabilityState> {
   /// through its own exit. No-op while the core is not connected.
   /// Fresh verdicts are kept unless [force], so switching away
   /// and back inside the cache window never re-probes.
-  Future<void> sweep(OverseasScenario scenario, {bool force = false}) async {
+  Future<void> sweep(
+    OverseasScenario scenario, {
+    bool force = false,
+    bool manual = false,
+  }) async {
     final target = scenario.canonical;
     if (ref.read(coreStatusProvider) != CoreStatus.connected) return;
+    // 探活会话的连通不触发自动探测：会话结束会把未探完的
+    // 节点误记不可用；手动测试显式 manual 探测并等它完成。
+    if (!manual && ref.read(coreActionProvider.notifier).probeSessionActive) {
+      return;
+    }
     if (state.sweeping && _sweepingScenario == target && !force) return;
     final generation = ++_generation;
     await _loadPersisted();
@@ -503,7 +521,7 @@ class SceneAvailabilityNotifier extends Notifier<SceneAvailabilityState> {
 
     var index = 0;
     Future<void> worker() async {
-      while (index < candidates.length) {
+      while (index < candidates.length && generation == _generation) {
         final node = candidates[index++];
         results[node.name] = await probeNode(node);
         done++;

@@ -51,7 +51,6 @@ class HelpView extends StatelessWidget {
               ListItem.open(
                 leading: const GlyphIcon(AppGlyphs.logs),
                 title: Text(l10n.logs),
-                subtitle: Text(localizeZh('微信卡顿等问题时，在日志页菜单导出连接日志')),
                 widget: const LogsView(),
               ),
               ListItem.open(
