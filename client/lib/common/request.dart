@@ -134,7 +134,7 @@ class Request {
         rethrow;
       }
     }
-    throw lastError!;
+    throw StateError('$label failed on every official host: $lastError');
   }
 
   Future<Response<Uint8List>> getFileResponseForUrl(String url) =>
@@ -182,7 +182,7 @@ class Request {
         );
       }
     }
-    throw lastError ?? StateError('latest.json unavailable');
+    throw StateError('latest.json unavailable: $lastError');
   }
 
   Future<String> downloadVerifiedRelease({

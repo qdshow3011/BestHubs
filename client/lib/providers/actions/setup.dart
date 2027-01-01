@@ -330,7 +330,7 @@ class SetupAction extends _$SetupAction {
   Future<bool> _stop(_RunRequest request) async {
     // 方案5五: 未连接时不发 traffic.reset (预期状态, 不记 failed);
     // 本地计数照常清零。
-    final wasRunning = ref.read(isStartProvider);
+    final wasRunning = request.previousStartTime != null;
     (Object, StackTrace)? unanswered;
     // One last traffic report, fired without awaiting it: the stop
     // itself never waits on the panel answering.
