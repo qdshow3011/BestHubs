@@ -86,7 +86,9 @@ class _MineViewState extends ConsumerState<MineView> {
                   leading: const GlyphIcon(AppGlyphs.account),
                   title: Text(
                     state.authed && state.email.isNotEmpty
-                        ? state.email
+                        ? (state.accountLabel.isEmpty
+                              ? state.email
+                              : state.accountLabel)
                         : l10n.mineAccount,
                   ),
                   subtitle: Text(_statusText(context, state)),

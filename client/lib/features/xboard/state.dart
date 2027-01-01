@@ -17,6 +17,7 @@ import 'ai_words.dart';
 import 'api_client.dart';
 import 'device_identity.dart';
 import 'models.dart';
+import 'scheme3.dart';
 
 part 'generated/xboard.g.dart';
 
@@ -50,6 +51,9 @@ class XboardState {
     this.lastSyncAt,
     this.busy = false,
     this.initialized = false,
+    this.accountLabel = '',
+    this.loginPhase = '',
+    this.groupsFetchedAt,
   });
 
   final String baseUrl;
@@ -83,6 +87,13 @@ class XboardState {
   final DateTime? lastSyncAt;
   final bool busy;
   final bool initialized;
+
+  /// 方案3一：账号显示（手机号脱敏或 email），服务端 account_label。
+  final String accountLabel;
+
+  /// 方案3二：登录进度阶段（connecting/authenticating/nodes/syncing）。
+  final String loginPhase;
+  final DateTime? groupsFetchedAt;
 
   XboardTrialInfo? get trial => bootstrap?.trial ?? userInfo?.trial;
 
@@ -149,6 +160,9 @@ class XboardState {
     DateTime? lastSyncAt,
     bool? busy,
     bool? initialized,
+    String? accountLabel,
+    String? loginPhase,
+    DateTime? groupsFetchedAt,
   }) {
     return XboardState(
       baseUrl: baseUrl ?? this.baseUrl,
@@ -183,6 +197,9 @@ class XboardState {
       lastSyncAt: lastSyncAt ?? this.lastSyncAt,
       busy: busy ?? this.busy,
       initialized: initialized ?? this.initialized,
+      accountLabel: accountLabel ?? this.accountLabel,
+      loginPhase: loginPhase ?? this.loginPhase,
+      groupsFetchedAt: groupsFetchedAt ?? this.groupsFetchedAt,
     );
   }
 }
@@ -307,10 +324,47 @@ class Xboard extends _$Xboard {
     state = state.copyWith(email: email, authed: true);
   }
 
-  Future<void> login(String email, String password) async {
-    final result = await _guarded(() => _api().login(email, password));
-    await _saveSession(email, result.token, result.authData);
-    await syncSelectedNodesAfterLogin();
+  /// 方案3二：首包先显节点、整包后台静默同步，登录不再等订阅整包。
+  void _applyNodeSummary(Map<String, Object?>? summary) {
+    if (summary == null) return;
+    final rawNodes = summary['nodes'];
+    final nodes = <XboardNode>[
+      if (rawNodes is List)
+        for (final item in rawNodes)
+          if (xboardAsMap(item) case final map?) XboardNode.fromJson(map),
+    ];
+    final groups = XboardServerGroups.fromJson(summary);
+    state = state.copyWith(
+      servers: nodes.isEmpty ? state.servers : nodes,
+      serverGroups: groups.groups.isEmpty ? state.serverGroups : groups,
+      groupsFetchedAt: DateTime.now(),
+    );
+  }
+
+  Future<void> login(String account, String password) async {
+    state = state.copyWith(loginPhase: 'authenticating');
+    try {
+      final result = await _guarded(() => _api().login(account, password));
+      await _saveSession(account, result.token, result.authData);
+      state = state.copyWith(
+        loginPhase: 'nodes',
+        accountLabel: result.accountLabel.isEmpty
+            ? parseAccount(account).masked
+            : result.accountLabel,
+      );
+      _applyNodeSummary(result.nodeSummary);
+      state = state.copyWith(loginPhase: 'syncing');
+      unawaited(
+        syncSelectedNodesAfterLogin().then<void>(
+          (_) => state = state.copyWith(loginPhase: 'done'),
+          onError: (Object _) =>
+              state = state.copyWith(loginPhase: 'done'),
+        ),
+      );
+    } catch (_) {
+      state = state.copyWith(loginPhase: '');
+      rethrow;
+    }
   }
 
   /// Sign-in syncs the picked nodes at once, not on the 10-minute cycle.
@@ -335,38 +389,89 @@ class Xboard extends _$Xboard {
   /// registration went through without it (invite codes are optional
   /// and must never block registration).
   Future<bool> register(
-    String email,
+    String account,
     String password, {
     String? inviteCode,
   }) async {
     var inviteDropped = false;
-    ({String token, String authData, bool isAdmin}) result;
+    XboardAuthResult result;
+    state = state.copyWith(loginPhase: 'authenticating');
     try {
-      result = await _guarded(
-        () => _api().register(email, password, inviteCode: inviteCode),
-      );
-    } catch (error) {
-      final code = inviteCode?.trim() ?? '';
-      final mentionsInvite = error.toString().toLowerCase().contains('invite');
-      if (code.isEmpty || !mentionsInvite) rethrow;
-      inviteDropped = true;
-      result = await _guarded(() => _api().register(email, password));
+      try {
+        result = await _guarded(
+          () => _api().register(account, password, inviteCode: inviteCode),
+        );
+      } catch (error) {
+        final code = inviteCode?.trim() ?? '';
+        final mentionsInvite = error
+            .toString()
+            .toLowerCase()
+            .contains('invite');
+        if (code.isEmpty || !mentionsInvite) rethrow;
+        inviteDropped = true;
+        result = await _guarded(() => _api().register(account, password));
+      }
+    } catch (_) {
+      state = state.copyWith(loginPhase: '');
+      rethrow;
     }
-    await _saveSession(email, result.token, result.authData);
-    await syncSelectedNodesAfterLogin();
+    await _saveSession(account, result.token, result.authData);
+    state = state.copyWith(
+      loginPhase: 'nodes',
+      accountLabel: result.accountLabel.isEmpty
+          ? parseAccount(account).masked
+          : result.accountLabel,
+    );
+    _applyNodeSummary(result.nodeSummary);
+    state = state.copyWith(loginPhase: 'syncing');
+    unawaited(
+      syncSelectedNodesAfterLogin().then<void>(
+        (_) => state = state.copyWith(loginPhase: 'done'),
+        onError: (Object _) => state = state.copyWith(loginPhase: 'done'),
+      ),
+    );
     return inviteDropped;
   }
 
   Future<void> forgetPassword(
-    String email,
-    String emailCode,
+    String account,
+    String code,
     String password,
   ) async {
-    await _guarded(() => _api().forget(email, emailCode, password));
+    await _guarded(() => _api().forget(account, code, password));
   }
 
   Future<void> sendEmailCode(String email) async {
     await _guarded(() => _api().sendEmailVerify(email));
+  }
+
+  Future<void> sendSmsCode(String account) async {
+    await _guarded(() => _api().sendSmsVerify(account));
+  }
+
+  Future<Map<String, Object?>?> recoveryInfo() => _api().recoveryInfo();
+
+  Future<void> bindPhone(String phone) async {
+    final data = await _guarded(() => _api().bindPhone(phone));
+    final label = xboardAsString(data['account_label']);
+    if (label.isNotEmpty) state = state.copyWith(accountLabel: label);
+  }
+
+  /// 登录页/启动页预热双域名（方案3二）。
+  void prewarmPanel() => unawaited(_api().prewarm());
+
+  Future<void> reportAlipayClientResult({
+    required String tradeNo,
+    required String resultStatus,
+    String memo = '',
+  }) async {
+    try {
+      await _api().reportClientResult(
+        tradeNo: tradeNo,
+        resultStatus: resultStatus,
+        memo: memo,
+      );
+    } catch (_) {}
   }
 
   /// Server-issued scene targets; null keeps the built-in list.
@@ -507,9 +612,21 @@ class Xboard extends _$Xboard {
     state = state.copyWith(servers: result.nodes, serversEtag: result.etag);
   }
 
-  Future<XboardServerGroups> fetchServerGroups() async {
+  /// 方案3四：5 分钟内不重复全量拉（下拉/重试 force），缓存先行。
+  Future<XboardServerGroups> fetchServerGroups({bool force = false}) async {
+    final cached = state.serverGroups;
+    final fetchedAt = state.groupsFetchedAt;
+    if (!force &&
+        cached != null &&
+        fetchedAt != null &&
+        DateTime.now().difference(fetchedAt) < const Duration(minutes: 5)) {
+      return cached;
+    }
     final result = await _guarded(() => _api().serverGroups());
-    state = state.copyWith(serverGroups: result);
+    state = state.copyWith(
+      serverGroups: result,
+      groupsFetchedAt: DateTime.now(),
+    );
     return result;
   }
 

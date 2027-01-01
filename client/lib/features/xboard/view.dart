@@ -20,6 +20,7 @@ import 'balance_view.dart';
 import 'api_client.dart';
 import 'devices_view.dart';
 import 'models.dart';
+import 'scheme3.dart';
 import 'state.dart';
 
 class XboardView extends ConsumerStatefulWidget {
@@ -84,7 +85,7 @@ class _XboardAccountView extends ConsumerWidget {
           items: [
             DecorationListItem(
               leading: const GlyphIcon(AppGlyphs.account),
-              title: Text(appLocalizations.xboardLoggedInAs(state.email)),
+              title: Text(appLocalizations.xboardLoggedInAs(state.accountLabel.isEmpty ? state.email : state.accountLabel)),
               subtitle: Text(
                 state.billingState?.isSubscribed == true &&
                         state.accountStatus != 'banned'
@@ -250,6 +251,7 @@ class _XboardAuthViewState extends ConsumerState<_XboardAuthView> {
   final _codeFocus = FocusNode();
   var _mode = _XboardAuthMode.login;
   var _saving = false;
+  Map<String, Object?>? _recovery;
   String? _error;
   String? _emailError;
   String? _passwordError;
@@ -263,6 +265,17 @@ class _XboardAuthViewState extends ConsumerState<_XboardAuthView> {
     _confirmPasswordController = TextEditingController();
     _codeController = TextEditingController();
     _inviteController = TextEditingController();
+    // 方案3二预热 + 找回口径明示（降级工单不假装发码）。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final notifier = ref.read(xboardProvider.notifier);
+      notifier.prewarmPanel();
+      unawaited(
+        notifier.recoveryInfo().then((info) {
+          if (mounted && info != null) setState(() => _recovery = info);
+        }),
+      );
+    });
   }
 
   @override
@@ -308,14 +321,15 @@ class _XboardAuthViewState extends ConsumerState<_XboardAuthView> {
       setState(() => _error = appLocalizations.xboardInvalidPanelUrl);
       return;
     }
-    if (email.isEmpty) {
-      setState(() => _emailError = appLocalizations.xboardEmail);
+    final identity = parseAccount(email);
+    if (!identity.isValid) {
+      setState(() => _emailError = localizeZh(identity.error ?? '请输入手机号或邮箱'));
       _emailFocus.requestFocus();
       return;
     }
-    if (!email.contains('@') || email.startsWith('@') || email.endsWith('@')) {
-      setState(() => _emailError = appLocalizations.authEmailInvalid);
-      _emailFocus.requestFocus();
+    if (_mode == _XboardAuthMode.forget &&
+        !recoveryCodeEnabled(_recovery, identity.kind)) {
+      setState(() => _error = localizeZh(recoveryNotice(_recovery)));
       return;
     }
     setState(() {
@@ -357,7 +371,15 @@ class _XboardAuthViewState extends ConsumerState<_XboardAuthView> {
       }
     } catch (e) {
       if (mounted) {
-        final message = userFacingErrorMessage(e, context.appLocalizations);
+        final raw = userFacingErrorMessage(e, context.appLocalizations);
+        final message = localizeZh(
+          authErrorNotice(
+            e is XboardException && e.statusCode != null
+                ? '${e.reason ?? ''} HTTP ${e.statusCode} $raw'
+                : raw,
+            isRegister: _mode == _XboardAuthMode.register,
+          ),
+        );
         setState(() {
           if (message == appLocalizations.xboardPasswordTooShort) {
             _passwordError = message;
@@ -377,6 +399,7 @@ class _XboardAuthViewState extends ConsumerState<_XboardAuthView> {
   /// with zero balance or an expired trial; home shows the status.
   void _goHome() {
     if (!mounted) return;
+    ref.read(autoConnectProvider.notifier).markManualConnect();
     // No signing terms on the startup login/register page and no
     // consent recorded from it (user ruling 2026-12-27); the full
     // text remains viewable from the tools page.
@@ -395,14 +418,21 @@ class _XboardAuthViewState extends ConsumerState<_XboardAuthView> {
   void _sendCode() {
     final appLocalizations = context.appLocalizations;
     final email = _emailController.text.trim();
-    if (email.isEmpty) {
-      setState(() => _emailError = appLocalizations.xboardEmail);
+    final identity = parseAccount(email);
+    if (!identity.isValid) {
+      setState(() => _emailError = localizeZh(identity.error ?? '请输入手机号或邮箱'));
       _emailFocus.requestFocus();
+      return;
+    }
+    if (!recoveryCodeEnabled(_recovery, identity.kind)) {
+      setState(() => _error = localizeZh(recoveryNotice(_recovery)));
       return;
     }
     unawaited(
       globalState.safeRun(
-        () => ref.read(xboardProvider.notifier).sendEmailCode(email),
+        () => identity.kind == AccountKind.phone
+            ? ref.read(xboardProvider.notifier).sendSmsCode(email)
+            : ref.read(xboardProvider.notifier).sendEmailCode(email),
         silence: false,
         title: appLocalizations.xboardSendCode,
       ),
@@ -446,15 +476,28 @@ class _XboardAuthViewState extends ConsumerState<_XboardAuthView> {
             onChanged: _saving ? (_) {} : _setMode,
           ),
         ErrorBanner(message: _error),
+        if (isRegister)
+          Text(
+            localizeZh(
+              '手机号或邮箱均可注册，自设密码、不做验证；请牢记密码。'
+              '${recoveryNotice(_recovery)}',
+            ),
+            style: AppTextStyle.footnote.of(context),
+          ),
+        if (isForget)
+          Text(
+            localizeZh(recoveryNotice(_recovery)),
+            style: AppTextStyle.footnote.of(context),
+          ),
         _AuthField(
-          label: l10n.xboardEmail,
+          label: localizeZh('手机号或邮箱'),
           controller: _emailController,
           focusNode: _emailFocus,
           glyph: AppGlyphs.account,
-          hintText: context.appLocalizations.authEmailHint,
+          hintText: localizeZh('国内手机号直接填，境外号带国家码如 +852…，或填邮箱'),
           errorText: _emailError,
           enabled: !_saving,
-          keyboardType: TextInputType.emailAddress,
+          keyboardType: TextInputType.text,
           textInputAction: TextInputAction.next,
           autofillHints: const [AutofillHints.email, AutofillHints.username],
           onSubmitted: (_) => _passwordFocus.requestFocus(),
@@ -523,7 +566,7 @@ class _XboardAuthViewState extends ConsumerState<_XboardAuthView> {
           ),
         if (isForget) ...[
           _AuthField(
-            label: l10n.xboardEmailCode,
+            label: localizeZh('验证码（短信或邮箱）'),
             controller: _codeController,
             focusNode: _codeFocus,
             glyph: AppGlyphs.send,
@@ -556,7 +599,17 @@ class _XboardAuthViewState extends ConsumerState<_XboardAuthView> {
                         size: 16,
                         color: context.colorScheme.onPrimary,
                       ),
-                      Text(_modeLabel(_mode, l10n)),
+                      Text(
+                        localizeZh(
+                          loginPhaseText(
+                            ref.watch(
+                              xboardProvider.select(
+                                (state) => state.loginPhase,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                     ],
                   )
                 : Text(

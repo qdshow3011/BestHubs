@@ -156,6 +156,8 @@ class AutoConnectNotifier extends Notifier<AutoConnectState> {
         manualNode: decoded['manual_node'] is String
             ? decoded['manual_node'] as String
             : null,
+        // 方案3三：手动断开跨冷启动持久化，冷启动尊重断开不自连。
+        manualDisconnected: decoded['manual_disconnected'] == true,
       );
     } catch (_) {}
   }
@@ -165,7 +167,11 @@ class AutoConnectNotifier extends Notifier<AutoConnectState> {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(
         _prefsKey,
-        jsonEncode({'enabled': state.enabled, 'manual_node': state.manualNode}),
+        jsonEncode({
+          'enabled': state.enabled,
+          'manual_node': state.manualNode,
+          'manual_disconnected': state.manualDisconnected,
+        }),
       );
     } catch (_) {}
   }
@@ -208,7 +214,11 @@ class AutoConnectNotifier extends Notifier<AutoConnectState> {
       phase: AutoConnectPhase.idle,
       clearMessage: true,
     );
+    unawaited(_persist());
   }
+
+  /// 冷启动前等持久化状态加载完再判定自动链。
+  Future<void> ensureLoaded() => _load();
 
   /// Logout reset (v0.2.39): no manual node, no phase or message
   /// from the previous account survives; auto-reconnect stays
@@ -221,6 +231,7 @@ class AutoConnectNotifier extends Notifier<AutoConnectState> {
   void markManualConnect() {
     if (!state.manualDisconnected) return;
     state = state.copyWith(manualDisconnected: false);
+    unawaited(_persist());
   }
 
   /// 恢复自动联网： clears the manual pin and re-runs the last

@@ -1,4 +1,7 @@
+import 'package:shtong/common/print.dart';
 import 'package:tobias/tobias.dart';
+
+import 'scheme3.dart';
 
 /// Universal link registered for the app; the server hosts the
 /// apple-app-site-association for this domain (same link WeChat
@@ -55,13 +58,49 @@ String? alipayResultMessage(Object? resultStatus, {Object? memo}) {
 /// Returns a message to show, or null on SDK success; the
 /// recharge page keeps polling the order either way, and an
 /// unknown result is resolved by that query, never a new order.
-Future<String?> launchAlipayAppPay(String orderStr) async {
-  if (orderStr.isEmpty) {
-    return '支付宝支付参数不完整（服务端未返回订单串），请改用微信支付，或稍后重试';
+typedef AlipayLaunchResult = ({
+  String? message,
+  String resultStatus,
+  String memo,
+  int elapsedMs,
+});
+
+/// 方案3七：orderStr 本地自检不过明示字段名、不调 SDK；
+/// resultStatus/memo/耗时入本地日志并由调用方回传 client-result。
+Future<AlipayLaunchResult> launchAlipayAppPay(
+  String orderStr, {
+  int? expectedAmountCents,
+  String? expectedTradeNo,
+}) async {
+  final started = DateTime.now().millisecondsSinceEpoch;
+  AlipayLaunchResult done(String? message, String status, [String memo = '']) {
+    final elapsed = DateTime.now().millisecondsSinceEpoch - started;
+    commonPrint.log(
+      'alipay launch resultStatus=$status memo=$memo elapsedMs=$elapsed',
+    );
+    return (
+      message: message,
+      resultStatus: status,
+      memo: memo,
+      elapsedMs: elapsed,
+    );
+  }
+
+  final issues = alipayOrderStrIssues(
+    orderStr,
+    expectedAmountCents: expectedAmountCents,
+    expectedTradeNo: expectedTradeNo,
+  );
+  if (issues != null) {
+    return done(
+      '支付宝支付参数自检未通过（字段：${issues.join('、')}），未调起支付宝，请改用微信支付，或稍后重试',
+      'self_check_failed',
+      issues.join(','),
+    );
   }
   try {
     if (!await _tobias.isAliPayInstalled) {
-      return '未检测到支付宝，请安装支付宝后重试，或改用微信支付';
+      return done('未检测到支付宝，请安装支付宝后重试，或改用微信支付', 'not_installed');
     }
     final appId = alipayAppIdOf(orderStr);
     if (appId != null) {
@@ -71,11 +110,10 @@ Future<String?> launchAlipayAppPay(String orderStr) async {
       orderStr,
       universalLink: alipayUniversalLink,
     );
-    return alipayResultMessage(
-      result['resultStatus'],
-      memo: result['memo'] ?? result['result'],
-    );
+    final status = '${result['resultStatus'] ?? ''}';
+    final memo = '${result['memo'] ?? result['result'] ?? ''}';
+    return done(alipayResultMessage(status, memo: memo), status, memo);
   } catch (e) {
-    return '调起支付宝失败（$e），请改用微信支付，或稍后重试';
+    return done('调起支付宝失败（$e），请改用微信支付，或稍后重试', 'launch_error', '$e');
   }
 }

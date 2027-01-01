@@ -8,6 +8,7 @@ import 'package:shtong/features/quick_connect/logic.dart';
 import 'package:shtong/features/quick_connect/scene_availability.dart';
 import 'package:shtong/features/quick_connect/scene_pick.dart';
 import 'package:shtong/features/quick_connect/state.dart';
+import 'package:shtong/features/xboard/scheme3.dart';
 import 'package:shtong/features/xboard/state.dart';
 import 'package:shtong/features/xboard/view.dart';
 import 'package:shtong/providers/providers.dart';
@@ -156,10 +157,13 @@ class _StartupFunctionPage extends ConsumerStatefulWidget {
 }
 
 class _StartupFunctionPageState extends ConsumerState<_StartupFunctionPage> {
+  var _autoStep = 0;
+  String? _autoNotice;
+
   @override
   void initState() {
     super.initState();
-    unawaited(ref.read(overseasScenarioProvider.notifier).ensureLoaded());
+    unawaited(_coldStartAutoChain());
     ref.listenManual(coreStatusProvider, (_, next) {
       if (next == CoreStatus.connected) {
         unawaited(ref.read(proxiesActionProvider.notifier).updateGroups());
@@ -179,6 +183,57 @@ class _StartupFunctionPageState extends ConsumerState<_StartupFunctionPage> {
               .sweep(ref.read(overseasScenarioProvider).canonical),
         );
       }
+    });
+  }
+
+  /// 方案3三：冷启动强制普通跨境→自动测连通→自动连接；
+  /// 手动断开持久化尊重、余额不足/停用不假连、手动节点被尊重
+  /// （scenePick 内部口径）。
+  Future<void> _coldStartAutoChain() async {
+    await ref.read(overseasScenarioProvider.notifier).ensureLoaded();
+    if (!mounted) return;
+    ref.read(overseasScenarioProvider.notifier).select(
+      OverseasScenario.general,
+    );
+    setState(() => _autoStep = 1);
+    await ref.read(autoConnectProvider.notifier).ensureLoaded();
+    if (!mounted) return;
+    final account = ref.read(xboardProvider);
+    final action = startupAutoAction(
+      authed: account.authed,
+      manualDisconnected: ref.read(autoConnectProvider).manualDisconnected,
+      accountStatus: account.accountStatus,
+      knownNodeCount: account.servers.length,
+    );
+    if (action != StartupAutoAction.autoConnect) {
+      setState(() {
+        _autoStep = 0;
+        _autoNotice = startupBlockedNotice(action, account.accountStatus);
+      });
+      return;
+    }
+    if (ref.read(isStartProvider) &&
+        ref.read(coreStatusProvider) == CoreStatus.connected) {
+      setState(() => _autoStep = 3);
+      return;
+    }
+    setState(() => _autoStep = 2);
+    final act = homeConnectAction(isAndroid: system.isAndroid, value: true);
+    if (act.enableVpnSetting) {
+      ref
+          .read(vpnSettingProvider.notifier)
+          .update((state) => state.copyWith(enable: true));
+    }
+    await ref
+        .read(scenePickProvider.notifier)
+        .apply(OverseasScenario.general);
+    if (!mounted) return;
+    final pick = ref.read(scenePickProvider);
+    setState(() {
+      _autoStep = pick.phase == ScenePickPhase.done ? 3 : 0;
+      _autoNotice = pick.phase == ScenePickPhase.done
+          ? null
+          : '自动测连通未找到可用节点，未假连；可重试或换场景。';
     });
   }
 
@@ -248,6 +303,28 @@ class _StartupFunctionPageState extends ConsumerState<_StartupFunctionPage> {
                       : localizeZh('已自动登录：$email'),
                 ),
                 subtitle: Text(localizeZh('选择场景后自动优选节点并连接，确定后进入首页。')),
+              ),
+            ],
+          ),
+          generateSection(
+            title: localizeZh('自动连接'),
+            items: [
+              DecorationListItem(
+                leading: const GlyphIcon(AppGlyphs.vpn),
+                title: Text(
+                  localizeZh(
+                    _autoNotice ??
+                        switch (_autoStep) {
+                          1 => '已选普通跨境，准备测连通…',
+                          2 => '普通跨境：测连通并自动连接中…',
+                          3 => '普通跨境：已自动连接',
+                          _ => '普通跨境：等待自动连接',
+                        },
+                  ),
+                ),
+                subtitle: Text(
+                  localizeZh('冷启动自动普通跨境→测连通→连接；手动断开后下次不自动连。'),
+                ),
               ),
             ],
           ),

@@ -389,7 +389,21 @@ class _XboardBalanceViewState extends ConsumerState<XboardBalanceView>
       // type 1 jumps out; type 0 stays here showing the QR code.
       final orderStr = result.aliOrderStr;
       if (orderStr != null) {
-        final error = await launchAlipayAppPay(orderStr);
+        final launched = await launchAlipayAppPay(
+          orderStr,
+          expectedAmountCents: amount,
+          expectedTradeNo: result.tradeNo,
+        );
+        unawaited(
+          ref
+              .read(xboardProvider.notifier)
+              .reportAlipayClientResult(
+                tradeNo: result.tradeNo,
+                resultStatus: launched.resultStatus,
+                memo: launched.memo,
+              ),
+        );
+        final error = launched.message;
         if (error != null && mounted) {
           final unknown = error.contains('结果未知') || error.contains('正在处理');
           if (unknown) {

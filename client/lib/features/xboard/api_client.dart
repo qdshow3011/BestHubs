@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -11,6 +12,7 @@ import 'ai_web_chat.dart';
 import 'ai_words.dart';
 import 'latency_report.dart';
 import 'models.dart';
+import 'scheme3.dart';
 import 'traffic_report.dart';
 
 typedef LatencyReportClientFactory =
@@ -275,6 +277,15 @@ bool isValidPanelBaseUrl(String raw) {
       uri.host.isNotEmpty;
 }
 
+typedef XboardAuthResult = ({
+  String token,
+  String authData,
+  bool isAdmin,
+  Map<String, Object?>? nodeSummary,
+  String accountLabel,
+  Map<String, Object?>? recovery,
+});
+
 class XboardApiClient {
   XboardApiClient({
     required String baseUrl,
@@ -293,10 +304,70 @@ class XboardApiClient {
              ),
            ) {
     _dio.transformer = SyncTransformer(jsonDecodeCallback: _lenientJsonDecode);
+    _dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          options.extra['bh_started_ms'] =
+              DateTime.now().millisecondsSinceEpoch;
+          final rewritten = failover.rewrite(options.uri);
+          if (rewritten != options.uri) {
+            options.baseUrl = '';
+            options.path = rewritten.toString();
+          }
+          handler.next(options);
+        },
+        onResponse: (response, handler) {
+          _recordTiming(response.requestOptions, response.statusCode ?? 0,
+              response.data);
+          handler.next(response);
+        },
+        onError: (error, handler) async {
+          _recordTiming(error.requestOptions, error.response?.statusCode ?? 0,
+              error.response?.data);
+          final options = error.requestOptions;
+          final connectFailure =
+              error.type == DioExceptionType.connectionError ||
+              error.type == DioExceptionType.connectionTimeout ||
+              error.type == DioExceptionType.sendTimeout;
+          if (connectFailure &&
+              options.extra['bh_failover_tried'] != true &&
+              failover.markPrimaryFailed(options.uri)) {
+            options.extra['bh_failover_tried'] = true;
+            options.baseUrl = '';
+            options.path = failover.rewrite(options.uri).toString();
+            try {
+              handler.resolve(await _dio.fetch(options));
+              return;
+            } catch (_) {}
+          }
+          handler.next(error);
+        },
+      ),
+    );
+  }
+
+  void _recordTiming(RequestOptions options, int status, Object? data) {
+    final started = options.extra['bh_started_ms'];
+    final ms = started is int
+        ? DateTime.now().millisecondsSinceEpoch - started
+        : 0;
+    timingLog.record(
+      options.uri.path,
+      status,
+      ms,
+      data == null ? 0 : '$data'.length,
+    );
   }
 
   final String _baseUrl;
   final Dio _dio;
+
+  /// 方案3六：双入口切换/去重/ETag/打点（跨 client 实例共享，
+  /// 登录前后同一口径）。
+  static final failover = ApiHostFailover();
+  static final deduper = RequestDeduper();
+  static final etagCache = EtagCache();
+  static final timingLog = ApiTimingLog();
 
   /// The Sanctum token as the panel returns it, `Bearer ...` included.
   String? authData;
@@ -411,13 +482,15 @@ class XboardApiClient {
     String path, [
     Map<String, Object?>? query,
   ]) {
-    return _guardResponse(
+    return deduper.run('GET $path ${query ?? ''} ${authData ?? ''}', () {
+      return _guardResponse(
       () => _dio.getUri(
         _uri(path, query),
         options: Options(headers: _authHeaders),
       ),
-      _envelopeData,
-    );
+        _envelopeData,
+      );
+    });
   }
 
   Future<List<Map<String, Object?>>> _getList(
@@ -476,39 +549,46 @@ class XboardApiClient {
     );
   }
 
-  ({String token, String authData, bool isAdmin}) _authFrom(
-    Map<String, Object?> data,
-  ) {
+  XboardAuthResult _authFrom(Map<String, Object?> data) {
     final token = xboardAsString(data['token']);
     final authData = xboardAsString(data['auth_data']);
     if (token.isEmpty || authData.isEmpty) {
       throw const XboardException('Panel login returned no token');
     }
+    final account = xboardAsMap(data['account']);
     return (
       token: token,
       authData: authData,
       isAdmin: xboardAsBool(data['is_admin']),
+      nodeSummary: xboardAsMap(data['node_summary']),
+      accountLabel: xboardAsString(account?['account_label']),
+      recovery: xboardAsMap(data['recovery']),
     );
   }
 
-  Future<({String token, String authData, bool isAdmin})> login(
-    String email,
-    String password,
-  ) async {
+  /// 方案3一：account 二选一（手机号或邮箱），兼容字段并行下发，
+  /// 存量邮箱账号零迁移。登录响应附 node_summary 首包。
+  Future<XboardAuthResult> login(String account, String password) async {
+    final identity = parseAccount(account);
     final data = await _post('/api/v1/passport/auth/login', {
-      'email': email,
+      'account': identity.normalized,
+      if (identity.kind == AccountKind.email) 'email': identity.normalized,
+      if (identity.kind == AccountKind.phone) 'phone': identity.normalized,
       'password': password,
     });
     return _authFrom(data);
   }
 
-  Future<({String token, String authData, bool isAdmin})> register(
-    String email,
+  Future<XboardAuthResult> register(
+    String account,
     String password, {
     String? inviteCode,
   }) async {
+    final identity = parseAccount(account);
     final data = await _post('/api/v1/passport/auth/register', {
-      'email': email,
+      'account': identity.normalized,
+      if (identity.kind == AccountKind.email) 'email': identity.normalized,
+      if (identity.kind == AccountKind.phone) 'phone': identity.normalized,
       'password': password,
       if (inviteCode != null && inviteCode.isNotEmpty)
         'invite_code': inviteCode,
@@ -516,16 +596,57 @@ class XboardApiClient {
     return _authFrom(data);
   }
 
-  Future<void> forget(String email, String emailCode, String password) async {
+  Future<void> forget(String account, String code, String password) async {
+    final identity = parseAccount(account);
     await _post('/api/v1/passport/auth/forget', {
-      'email': email,
-      'email_code': emailCode,
+      'account': identity.normalized,
+      if (identity.kind == AccountKind.email) 'email': identity.normalized,
+      if (identity.kind == AccountKind.phone) 'phone': identity.normalized,
+      'email_code': code,
+      'sms_code': code,
       'password': password,
     });
   }
 
   Future<void> sendEmailVerify(String email) async {
     await _post('/api/v1/passport/comm/sendEmailVerify', {'email': email});
+  }
+
+  /// 找回口径（短信/SMTP 未开通降级工单，服务端明示）。
+  Future<Map<String, Object?>?> recoveryInfo() async {
+    try {
+      return await _post('/api/v1/passport/auth/recovery-info', const {});
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> sendSmsVerify(String account) async {
+    await _post('/api/v1/passport/auth/sendSmsVerify', {
+      'account': parseAccount(account).normalized,
+    });
+  }
+
+  /// 存量账号补绑手机号（不验证，冲突服务端 409 明示）。
+  Future<Map<String, Object?>> bindPhone(String phone) {
+    return _post('/api/v1/user/account/bind-phone', {
+      'phone': parseAccount(phone).normalized,
+    });
+  }
+
+  /// 支付宝调起结果回传（四段断点日志的 client_result 段）。
+  Future<void> reportClientResult({
+    required String tradeNo,
+    required String resultStatus,
+    String memo = '',
+    String channel = 'aliapp',
+  }) async {
+    await _post('/api/v1/user/balance/recharge/client-result', {
+      'trade_no': tradeNo,
+      'result_status': resultStatus,
+      'memo': memo,
+      'channel': channel,
+    });
   }
 
   Future<Map<String, Object?>> guestConfig() {
@@ -546,16 +667,45 @@ class XboardApiClient {
     }
   }
 
+  Future<Map<String, Object?>> _getEtag(String path) {
+    return deduper.run('ETAG $path ${authData ?? ''}', () async {
+      final etag = etagCache.etagOf(path);
+      final response = await _dio.getUri(
+        _uri(path),
+        options: Options(
+          headers: {
+            ..._authHeaders,
+            if (etag != null) 'If-None-Match': etag,
+          },
+          validateStatus: (status) =>
+              status != null &&
+              (status == 304 || (status >= 200 && status < 300)),
+        ),
+      );
+      if (response.statusCode == 304) {
+        final cached = etagCache.bodyOf(path);
+        if (cached is Map<String, Object?>) return cached;
+      }
+      final data = _envelopeData(response);
+      etagCache.store(path, response.headers.value('etag'), data);
+      return data;
+    });
+  }
+
   Future<XboardBootstrap> bootstrap() async {
     return XboardBootstrap.fromJson(
-      await _get('/api/v1/user/client/bootstrap'),
+      await _getEtag('/api/v1/user/client/bootstrap'),
     );
   }
 
   Future<List<XboardAnnouncement>> announcements() async {
+    final data = await _getEtag('/api/v1/user/notice/fetch');
+    final items = data['items'] ?? data['value'];
     return [
-      for (final item in await _getList('/api/v1/user/notice/fetch'))
-        XboardAnnouncement.fromJson(item),
+      if (items is List)
+        for (final item in items)
+          if (xboardAsMap(item) case final map?)
+            XboardAnnouncement.fromJson(map),
     ];
   }
 
@@ -678,15 +828,31 @@ class XboardApiClient {
     );
   }
 
-  Future<XboardServerGroups> serverGroups() async {
-    final response = await _dio.getUri(
-      _uri('/api/v1/user/client/groups'),
-      options: Options(
-        headers: _authHeaders,
-        validateStatus: (status) => status != null && status < 500,
-      ),
-    );
-    return XboardServerGroups.fromJson(_serverGroupsData(response));
+  Future<XboardServerGroups> serverGroups() {
+    return deduper.run('GROUPS ${authData ?? ''}', () async {
+      const path = '/api/v1/user/client/groups';
+      final etag = etagCache.etagOf(path);
+      final response = await _dio.getUri(
+        _uri(path),
+        options: Options(
+          headers: {
+            ..._authHeaders,
+            if (etag != null) 'If-None-Match': etag,
+          },
+          validateStatus: (status) =>
+              status != null && (status == 304 || status < 500),
+        ),
+      );
+      if (response.statusCode == 304) {
+        final cached = etagCache.bodyOf(path);
+        if (cached is Map<String, Object?>) {
+          return XboardServerGroups.fromJson(cached);
+        }
+      }
+      final data = _serverGroupsData(response);
+      etagCache.store(path, response.headers.value('etag'), data);
+      return XboardServerGroups.fromJson(data);
+    });
   }
 
   /// Saves the pick; a null [nodeIds] means every node of the
@@ -1225,9 +1391,25 @@ class XboardApiClient {
   /// will surface them in plain language. Panel hosts already route
   /// direct-first with proxy fallback (ShtongHttpOverrides).
   Future<void> prewarm() async {
+    // 方案3二：主备双域名同时预热 DNS+TLS，点登录直接复用暖连接。
+    unawaited(_prewarmHost(ApiHostFailover.backupHost));
     try {
       await _dio.getUri(
         Uri.parse('$_baseUrl/'),
+        options: Options(
+          connectTimeout: const Duration(seconds: 5),
+          receiveTimeout: const Duration(seconds: 5),
+          responseType: ResponseType.plain,
+          validateStatus: (_) => true,
+        ),
+      );
+    } catch (_) {}
+  }
+
+  Future<void> _prewarmHost(String host) async {
+    try {
+      await _dio.getUri(
+        Uri.parse('https://$host/'),
         options: Options(
           connectTimeout: const Duration(seconds: 5),
           receiveTimeout: const Duration(seconds: 5),

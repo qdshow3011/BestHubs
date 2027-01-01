@@ -16,6 +16,7 @@ import 'package:shtong/features/quick_connect/node_override.dart';
 import 'package:shtong/features/quick_connect/state.dart';
 import 'package:shtong/features/xboard/api_client.dart';
 import 'package:shtong/features/xboard/latency_report.dart';
+import 'package:shtong/features/xboard/scheme3.dart';
 import 'package:shtong/features/xboard/traffic_report.dart';
 import 'package:shtong/models/models.dart';
 import 'package:shtong/plugins/app.dart';

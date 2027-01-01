@@ -398,25 +398,96 @@ class ProfilesAction extends _$ProfilesAction {
     }
   }
 
+  /// 方案3五：文件导入分级（格式/过大/读取/校验）、导入前预览
+  /// 节点数与组名确认、同名加来源后缀、成功后可设为当前。
   Future<void> addProfileFormFile() async {
     final platformFile = await globalState.safeRun(picker.pickerFile);
     if (platformFile == null) return;
-    final bytes = await platformFile.readBytes();
+    final List<int> bytes;
+    try {
+      bytes = await platformFile.readBytes();
+    } catch (_) {
+      dialogs.showBanner(
+        localizeZh(importFailureMessage(ImportFailure.readFailed)),
+        level: BannerLevel.error,
+      );
+      return;
+    }
+    final gate = importFileGate(platformFile.name, bytes.length);
+    if (gate != null) {
+      dialogs.showBanner(
+        localizeZh(importFailureMessage(gate)),
+        level: BannerLevel.error,
+      );
+      return;
+    }
+    final isZip = platformFile.name.toLowerCase().endsWith('.zip');
+    var previewText = 'zip 压缩包，导入时校验内部配置';
+    if (!isZip) {
+      final preview = importPreviewOf(
+        utf8.decode(bytes, allowMalformed: true),
+      );
+      previewText =
+          '节点 ${preview.nodeCount} 个'
+          '${preview.groupNames.isEmpty ? '' : '，组：${preview.groupNames.join('、')}'}';
+      if (preview.nodeCount == 0 && preview.groupNames.isEmpty) {
+        dialogs.showBanner(
+          localizeZh(importFailureMessage(ImportFailure.formatUnknown)),
+          level: BannerLevel.error,
+        );
+        return;
+      }
+    }
+    final confirmed = await dialogs.showMessage(
+      title: currentAppLocalizations.addProfile,
+      message: TextSpan(
+        text: localizeZh('导入「${platformFile.name}」？$previewText。导入不会覆盖账号权限组。'),
+      ),
+      confirmText: currentAppLocalizations.import,
+    );
+    if (confirmed != true) return;
+    final label = importLabelWithSource(platformFile.name, {
+      for (final profile in ref.read(profilesProvider)) profile.label,
+    });
     globalState.navigatorKey.currentState?.popUntil((route) => route.isFirst);
     ref.read(currentPageLabelProvider.notifier).toProfiles();
-    final profile = await globalState.loadingRun(
-      tag: LoadingTag.profiles,
-      () => _withAgeSecretKey(
-        Profile.normal(label: platformFile.name),
-        (profile) => profile.saveFile(
-          bytes,
-          validate: (path, key) => _core.validateProfile(path, key),
+    Profile? profile;
+    try {
+      profile = await globalState.loadingRun(
+        tag: LoadingTag.profiles,
+        () => _withAgeSecretKey(
+          Profile.normal(label: label),
+          (profile) => profile.saveFile(
+            bytes,
+            validate: (path, key) => _core.validateProfile(path, key),
+          ),
         ),
-      ),
+        title: currentAppLocalizations.addProfile,
+      );
+    } catch (error) {
+      dialogs.showBanner(
+        localizeZh(
+          importFailureMessage(
+            ImportFailure.validateFailed,
+            detail: compactError(error),
+          ),
+        ),
+        level: BannerLevel.error,
+      );
+      return;
+    }
+    if (profile == null) return;
+    putProfile(profile);
+    final setCurrent = await dialogs.showMessage(
       title: currentAppLocalizations.addProfile,
+      message: TextSpan(
+        text: localizeZh('导入成功：$previewText。是否设为当前配置？'),
+      ),
+      confirmText: localizeZh('设为当前'),
+      cancelText: localizeZh('稍后'),
     );
-    if (profile != null) {
-      putProfile(profile);
+    if (setCurrent == true) {
+      ref.read(currentProfileIdProvider.notifier).value = profile.id;
     }
   }
 
