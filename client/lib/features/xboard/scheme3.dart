@@ -126,7 +126,13 @@ class RequestDeduper {
     final existing = _inFlight[key];
     if (existing != null) return existing.then((value) => value as T);
     final future = task();
-    _inFlight[key] = future.then<Object?>((value) => value);
+    // The stored branch swallows errors so a failed request never
+    // leaks an unhandled async error; callers still see the error
+    // on the returned future.
+    _inFlight[key] = future.then<Object?>(
+      (value) => value,
+      onError: (_) => null,
+    );
     return future.whenComplete(() => _inFlight.remove(key));
   }
 
