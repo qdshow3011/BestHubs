@@ -116,10 +116,11 @@ void main() {
       'https://aaa.getbesthubs.com/api/v1/client/subscribe?token=x',
     );
     expect(urls.length, 4);
-    expect(urls[1], startsWith('https://api2.getbesthubs.com/'));
+    expect(urls[0], startsWith('https://api2.getbesthubs.com/'));
+    expect(urls[1], startsWith('https://aaa.getbesthubs.com/'));
     expect(urls[2], startsWith('https://www.getbesthubs.com/'));
+    expect(urls[0], contains('token=x'));
     expect(urls[3], startsWith('https://getbesthubs.com/'));
-    expect(urls[1], contains('token=x'));
     expect(officialFallbackUrls('https://example.com/sub?token=x'), [
       'https://example.com/sub?token=x',
     ]);
