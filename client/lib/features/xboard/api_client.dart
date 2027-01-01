@@ -371,9 +371,12 @@ class XboardApiClient {
   /// 方案3六：双入口切换/去重/ETag/打点（跨 client 实例共享，
   /// 登录前后同一口径）。
   static final failover = ApiHostFailover();
-  static final deduper = RequestDeduper();
-  static final etagCache = EtagCache();
   static final timingLog = ApiTimingLog();
+
+  /// 实例级：登录 client 被 state 缓存复用，去重/ETag 在会话内
+  /// 生效；换账号重建 client 不串缓存。
+  final deduper = RequestDeduper();
+  final etagCache = EtagCache();
 
   /// The Sanctum token as the panel returns it, `Bearer ...` included.
   String? authData;
@@ -691,6 +694,9 @@ class XboardApiClient {
   Future<List<XboardAnnouncement>> announcements() async {
     final data = await _getEtag('/api/v1/user/notice/fetch');
     final items = data['items'] ?? data['value'];
+    if (items is! List) {
+      throw const XboardException('Unexpected panel response');
+    }
     return [
       if (items is List)
         for (final item in items)

@@ -105,7 +105,7 @@ void main() {
     await tester.tap(find.text('忘记密码'));
     await tester.pump();
 
-    expect(find.text('邮箱验证码'), findsOneWidget);
+    expect(find.text('验证码（短信或邮箱）'), findsOneWidget);
     expect(find.text('发送验证码'), findsOneWidget);
     expect(find.text('重置密码'), findsOneWidget);
 
@@ -123,7 +123,7 @@ void main() {
     await tester.enterText(fields.at(0), 'not-an-email');
     await tester.tap(find.widgetWithText(FilledButton, '登录'));
     await tester.pump();
-    expect(find.text('请输入有效的邮箱地址'), findsOneWidget);
+    expect(find.text('手机号格式不正确：国内号直接填 11 位，境外号带国家码如 +852…'), findsOneWidget);
     expect(xboard.loggedInEmail, isNull);
 
     await tester.enterText(fields.at(0), 'a@example.com');
