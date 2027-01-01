@@ -698,10 +698,8 @@ class XboardApiClient {
       throw const XboardException('Unexpected panel response');
     }
     return [
-      if (items is List)
-        for (final item in items)
-          if (xboardAsMap(item) case final map?)
-            XboardAnnouncement.fromJson(map),
+      for (final item in items)
+        if (xboardAsMap(item) case final map?) XboardAnnouncement.fromJson(map),
     ];
   }
 
